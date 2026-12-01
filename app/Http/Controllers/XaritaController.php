@@ -31,7 +31,7 @@ class XaritaController extends Controller
             'tumanlar'  => $this->tumanlar(),
             'fermerlar' => Fermer::ruxsatli()->orderBy('nomi')->get(['id', 'nomi', 'stir', 'tuman_id']),
             'fokus'     => $fokus,
-            'chizish'   => $chizish ? $this->xossalar($chizish) : null,
+            'chizish'   => $chizish ? self::xossalar($chizish) : null,
         ]);
     }
 
@@ -45,12 +45,19 @@ class XaritaController extends Controller
             ->when($r->filled('ekin_turi'), fn ($q) => $q->where('ekin_turi', 'like', $r->ekin_turi))
             ->when($r->filled('q'), fn ($q) => $q->where('kontur_raqami', 'like', $r->q . '%'));
 
+        // ?bbox=minLng,minLat,maxLng,maxLat — faqat ko'rinib turgan hudud (mobil ilova uchun)
+        $b = array_map('floatval', explode(',', (string) $r->input('bbox')));
+        if ($r->filled('bbox') && count($b) === 4) {
+            $q->where('max_lng', '>=', $b[0])->where('min_lng', '<=', $b[2])
+              ->where('max_lat', '>=', $b[1])->where('min_lat', '<=', $b[3]);
+        }
+
         $features = [];
         foreach ($q->get() as $m) {
             $features[] = [
                 'type'       => 'Feature',
                 'geometry'   => json_decode($m->geojson),
-                'properties' => $this->xossalar($m),
+                'properties' => self::xossalar($m),
             ];
         }
 
@@ -68,7 +75,7 @@ class XaritaController extends Controller
             ->whereNull('chegara')
             ->orderBy('kontur_raqami')
             ->get()
-            ->map(fn ($m) => $this->xossalar($m));
+            ->map(fn ($m) => self::xossalar($m));
 
         return response()->json($royxat);
     }
@@ -164,7 +171,8 @@ class XaritaController extends Controller
         ]);
     }
 
-    private function xossalar(YerMaydoni $m): array
+    /** Xarita va mobil ilova uchun kontur xossalari */
+    public static function xossalar(YerMaydoni $m): array
     {
         return [
             'id'               => $m->id,
