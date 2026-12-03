@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(ViloyatSeeder::class);
+
         $tumanlar = [
             // 'Bekobod tumani',
             // "Bo'stonliq tumani",

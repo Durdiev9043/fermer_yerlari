@@ -10,7 +10,7 @@
         <dl class="row small mb-3">
             <dt class="col-4">Login</dt><dd class="col-8">{{ $u->login }}</dd>
             <dt class="col-4">Rol</dt><dd class="col-8">{{ $u->rolNomi() }}</dd>
-            <dt class="col-4">Tuman</dt><dd class="col-8">{{ $u->tuman?->nomi ?? 'Barcha tumanlar' }}</dd>
+            <dt class="col-4">Hudud</dt><dd class="col-8">{{ $u->hududNomi() }}</dd>
         </dl>
 
         <div class="mb-3">

@@ -223,6 +223,12 @@ function popup(p) {
     let h = `<b>Kontur: ${esc(p.kontur_raqami)}</b><br>
         Tuman: ${esc(p.tuman)}${p.massiv ? ', ' + esc(p.massiv) : ''}<br>
         Fermer: ${p.fermer ? `<a href="${BASE}/fermerlar/${p.fermer_id}">${esc(p.fermer)}</a> (STIR ${esc(p.stir)})` : '<i>biriktirilmagan</i>'}<br>
+        ${p.toifa ? `<span class="badge" style="background:${esc(p.toifa_rang || '#6c757d')}">${esc(p.toifa)}</span><br>` : ''}
+        ${p.yonalishlar ? `Yo'nalishi: ${esc(p.yonalishlar)}<br>` : ''}
+        ${p.rahbar ? `Rahbar: ${esc(p.rahbar)}<br>` : ''}
+        ${p.telefon ? `Telefon: <a href="tel:${esc(p.telefon.replace(/[^\d+]/g, ''))}">${esc(p.telefon)}</a><br>` : ''}
+        ${p.soliq_qarzi > 0 ? `<span class="text-danger fw-bold">Soliq qarzi: ${Number(p.soliq_qarzi).toLocaleString('ru-RU')} so'm</span><br>` : ''}
+        ${p.faol_topshiriq > 0 ? `<a href="${BASE}/fermerlar/${p.fermer_id}#topshiriqlar" class="badge bg-warning text-dark text-decoration-none">${p.faol_topshiriq} ta bajarilmagan topshiriq</a><br>` : ''}
         Xarita bo'yicha: <b>${ga(p.maydon_ga)} ga</b>`;
     if (p.hujjat_maydon_ga !== null) h += `<br>Hujjat bo'yicha: ${ga(p.hujjat_maydon_ga)} ga`;
     h += `<br>Ekin: ${esc(p.ekin_turi || '—')}`;

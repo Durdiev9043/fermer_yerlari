@@ -12,11 +12,11 @@ class Jurnal
     {
         Amal::create([
             'user_id'   => auth()->id(),
-            'tuman_id'  => $m instanceof Tuman ? $m->id : ($m->tuman_id ?? null),
+            'tuman_id'  => $m instanceof Tuman ? $m->id : ($m->tuman_id ?? $m->fermer?->tuman_id ?? null),
             'amal'      => $amal,
             'obyekt'    => class_basename($m),
             'obyekt_id' => $m->getKey(),
-            'nomi'      => $m->kontur_raqami ?? $m->nomi ?? $m->name ?? null,
+            'nomi'      => method_exists($m, 'jurnalNomi') ? $m->jurnalNomi() : ($m->kontur_raqami ?? $m->nomi ?? $m->name ?? null),
             'tafsilot'  => $tafsilot ?: null,
             'ip'        => request()->ip(),
         ]);

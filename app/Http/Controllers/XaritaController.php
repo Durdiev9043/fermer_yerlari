@@ -39,7 +39,7 @@ class XaritaController extends Controller
     public function geojson(Request $r): JsonResponse
     {
         $q = YerMaydoni::ruxsatli()->yengil()->addSelect('yer_maydonlari.geojson')->whereNotNull('chegara')
-            ->with(['fermer:id,nomi,stir', 'tuman:id,nomi'])
+            ->with(YerMaydoni::fermerBilan())
             ->when($r->filled('tuman_id'), fn ($q) => $q->where('yer_maydonlari.tuman_id', $r->integer('tuman_id')))
             ->when($r->filled('fermer_id'), fn ($q) => $q->where('fermer_id', $r->integer('fermer_id')))
             ->when($r->filled('ekin_turi'), fn ($q) => $q->where('ekin_turi', 'like', $r->ekin_turi))
@@ -70,7 +70,7 @@ class XaritaController extends Controller
         $r->validate(['tuman_id' => 'required|integer']);
         $this->tumanTekshir($r->integer('tuman_id'));
 
-        $royxat = YerMaydoni::yengil()->with('fermer:id,nomi')
+        $royxat = YerMaydoni::yengil()->with(YerMaydoni::fermerBilan())
             ->where('yer_maydonlari.tuman_id', $r->integer('tuman_id'))
             ->whereNull('chegara')
             ->orderBy('kontur_raqami')
@@ -183,6 +183,13 @@ class XaritaController extends Controller
             'fermer_id'        => $m->fermer_id,
             'fermer'           => $m->fermer?->nomi,
             'stir'             => $m->fermer?->stir,
+            'rahbar'           => $m->fermer?->rahbar,
+            'telefon'          => $m->fermer?->telefon,
+            'soliq_qarzi'      => $m->fermer?->soliq_qarzi,
+            'faol_topshiriq'   => (int) ($m->fermer?->faol_topshiriq_count ?? 0),
+            'toifa'            => $m->fermer?->toifa?->nomi,
+            'toifa_rang'       => $m->fermer?->toifa?->rang,
+            'yonalishlar'      => $m->fermer?->relationLoaded('yonalishlar') ? $m->fermer->yonalishlar->pluck('nomi')->implode(', ') : null,
             'ekin_turi'        => $m->ekin_turi,
             'hujjat_maydon_ga' => $m->hujjat_maydon_ga,
             'maydon_ga'        => $m->maydon_ga,

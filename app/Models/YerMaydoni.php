@@ -66,6 +66,17 @@ class YerMaydoni extends Model
         return $this->hasMany(EgalikTarixi::class, 'yer_maydoni_id');
     }
 
+    /** Xarita uchun fermer ma'lumotlari (+ bajarilmagan topshiriqlar soni) bilan yuklash: ->with(YerMaydoni::fermerBilan()) */
+    public static function fermerBilan(): array
+    {
+        return [
+            'tuman:id,nomi',
+            'fermer' => fn ($q) => $q->select('id', 'nomi', 'stir', 'rahbar', 'telefon', 'soliq_qarzi', 'toifa_id')
+                ->with(['toifa:id,nomi,rang', 'yonalishlar:id,nomi,tartib'])
+                ->withCount(['topshiriqlar as faol_topshiriq_count' => fn ($t) => $t->where('bajarildi', false)]),
+        ];
+    }
+
     // ---------- Scope'lar ----------
 
     public function scopeYengil(Builder $q): Builder

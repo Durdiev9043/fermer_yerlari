@@ -5,6 +5,10 @@
         'ijara_oxiri' => 'Ijara oxiri', 'izoh' => 'Izoh', 'chegara' => 'Chegara', 'nomi' => 'Nomi', 'stir' => 'STIR',
         'rahbar' => 'Rahbar', 'telefon' => 'Telefon', 'name' => 'F.I.Sh.', 'login' => 'Login', 'rol' => 'Rol',
         'faol' => 'Faol', 'password' => 'Parol', 'email' => 'E-pochta',
+        'soliq_qarzi' => 'Soliq qarzi', 'soliq_qarzi_sana' => 'Qarz sanasi', 'yil' => 'Yil', 'korsatkich' => 'Ko\'rsatkich',
+        'birlik' => 'Birlik', 'reja' => 'Reja', 'bajarildi' => 'Bajarildi', 'matn' => 'Matn', 'muddat' => 'Muddat',
+        'natija' => 'Natija', 'fermer' => 'Fermer', 'beruvchi' => 'Kim bergan',
+        'toifa_id' => 'Toifa', 'yonalishlar' => 'Yo\'nalishlar', 'viloyat_id' => 'Viloyat', 'rang' => 'Rang', 'tartib' => 'Tartib',
     ];
     $qiymat = fn ($v) => $v === null || $v === '' ? '∅' : (is_bool($v) ? ($v ? 'ha' : "yo'q") : (is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE)));
 @endphp
@@ -27,7 +31,7 @@
                     {{ \App\Models\Amal::OBYEKTLAR[$a->obyekt] ?? $a->obyekt }}:
                     @if ($a->obyekt === 'YerMaydoni' && $a->obyekt_id)
                         <a href="{{ route('maydonlar.edit', $a->obyekt_id) }}">{{ $a->nomi }}</a>
-                    @elseif ($a->obyekt === 'Fermer' && $a->obyekt_id)
+                    @elseif (in_array($a->obyekt, ['Fermer'], true) && $a->obyekt_id)
                         <a href="{{ route('fermerlar.show', $a->obyekt_id) }}">{{ $a->nomi }}</a>
                     @else
                         {{ $a->nomi }}

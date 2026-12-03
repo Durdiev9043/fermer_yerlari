@@ -10,6 +10,16 @@
 
     <form class="row g-2 mb-3">
         <div class="col-md-4"><input name="q" value="{{ request('q') }}" class="form-control" placeholder="F.I.Sh. yoki login"></div>
+        @if ($viloyatlar->count() > 1)
+            <div class="col-md-2">
+                <select name="viloyat_id" class="form-select">
+                    <option value="">Barcha viloyatlar</option>
+                    @foreach ($viloyatlar as $v)
+                        <option value="{{ $v->id }}" @selected(request('viloyat_id') == $v->id)>{{ $v->nomi }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
         @if ($tumanlar->count() > 1)
             <div class="col-md-3">
                 <select name="tuman_id" class="form-select">
@@ -34,7 +44,7 @@
     <div class="card shadow-sm"><div class="table-responsive">
         <table class="table table-hover mb-0">
             <thead class="table-light">
-                <tr><th>F.I.Sh.</th><th>Login</th><th>Rol</th><th>Tuman</th><th>Telefon</th><th>Oxirgi kirish</th><th>Holat</th><th></th></tr>
+                <tr><th>F.I.Sh.</th><th>Login</th><th>Rol</th><th>Hudud</th><th>Telefon</th><th>Oxirgi kirish</th><th>Holat</th><th></th></tr>
             </thead>
             <tbody>
             @forelse ($foydalanuvchilar as $f)
@@ -42,7 +52,7 @@
                     <td>{{ $f->name }}</td>
                     <td><code>{{ $f->login }}</code></td>
                     <td>{{ $f->rolNomi() }}</td>
-                    <td>{{ $f->tuman?->nomi ?? 'Barcha' }}</td>
+                    <td>{{ $f->hududNomi() }}@if($f->daraja() === 'tuman' && $f->viloyat)<div class="small text-muted">{{ $f->viloyat->nomi }}</div>@endif</td>
                     <td>{{ $f->telefon }}</td>
                     <td class="small">{{ $f->oxirgi_kirish?->format('d.m.Y H:i') ?? '—' }}</td>
                     <td>
@@ -50,7 +60,7 @@
                         @else<span class="badge bg-danger">Bloklangan</span>@endif
                     </td>
                     <td class="text-end">
-                        @if (auth()->user()->superAdminmi() || in_array($f->rol, config('ruxsatlar.rahbar_yaratadi', []), true))
+                        @if (auth()->user()->superAdminmi() || in_array($f->rol, auth()->user()->yaratadiganRollar(), true))
                             <a href="{{ route('foydalanuvchilar.edit', $f) }}" class="btn btn-sm btn-outline-primary">Tahrirlash</a>
                         @endif
                     </td>

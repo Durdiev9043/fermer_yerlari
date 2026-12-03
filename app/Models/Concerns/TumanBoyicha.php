@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Ruxsatli() scope: super admin hamma tumanni, qolganlar faqat o'z tumanini ko'radi.
+ * Ruxsatli() scope: super admin — hammasi, viloyat rollari — o'z viloyati tumanlari, tuman rollari — o'z tumani.
  */
 trait TumanBoyicha
 {
@@ -14,8 +14,9 @@ trait TumanBoyicha
     {
         $u ??= auth()->user();
 
-        if ($u && ! $u->superAdminmi()) {
-            $q->where($this->getTable() . '.tuman_id', $u->tuman_id);
+        $ids = $u?->ruxsatliTumanIdlar();
+        if ($u && $ids !== null) {
+            $q->whereIn($this->getTable() . '.tuman_id', $ids);
         }
 
         return $q;

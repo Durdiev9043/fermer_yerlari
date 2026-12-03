@@ -25,6 +25,8 @@ class Amal extends Model
         'kontur_chizildi' => 'Kontur chizildi',
         'kontur_ochirildi'=> "Kontur o'chirildi",
         'import'          => 'Import',
+        'bajarildi'       => 'Bajarildi',
+        'qayta_ochildi'   => 'Qayta ochildi',
     ];
 
     public const OBYEKTLAR = [
@@ -32,6 +34,11 @@ class Amal extends Model
         'Fermer'     => 'Fermer',
         'User'       => 'Foydalanuvchi',
         'Tuman'      => 'Tuman',
+        'Topshiriq'  => 'Topshiriq',
+        'FermerReja' => 'Yillik reja',
+        'Viloyat'    => 'Viloyat',
+        'FermerToifa'    => 'Toifa',
+        'FermerYonalish' => 'Yo\'nalish',
     ];
 
     public function user(): BelongsTo

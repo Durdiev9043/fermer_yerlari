@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\MobilController;
+use App\Http\Controllers\TopshiriqController;
 use App\Http\Controllers\XaritaController;
 use App\Http\Middleware\FaolFoydalanuvchi;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +32,14 @@ Route::prefix('v1')->group(function () {
             Route::get('/maydonlar', [XaritaController::class, 'geojson']);
             Route::get('/maydonlar/{maydon}', [MobilController::class, 'maydon'])->whereNumber('maydon');
             Route::get('/nuqta', [MobilController::class, 'nuqta']);
+            Route::get('/fermerlar/{fermer}', [MobilController::class, 'fermer'])->whereNumber('fermer');
+            Route::get('/topshiriqlar', [TopshiriqController::class, 'index']); // ?holat=faol|muddati_otgan|bajarilgan|hammasi
+        });
+
+        // Og'zaki topshiriqlarni yozish va bajarildi deb belgilash
+        Route::middleware('can:fermer.tahrir')->group(function () {
+            Route::post('/fermerlar/{fermer}/topshiriqlar', [TopshiriqController::class, 'store'])->whereNumber('fermer');
+            Route::post('/topshiriqlar/{topshiriq}/holat', [TopshiriqController::class, 'holat'])->whereNumber('topshiriq');
         });
 
         // Kontur kiritish va tahrirlash

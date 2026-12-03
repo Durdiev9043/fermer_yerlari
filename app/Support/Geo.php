@@ -3,8 +3,14 @@
 namespace App\Support;
 
 /**
- * Kontur geometriyasi bilan ishlash (MySQL uchun).
- * Ichki format — MultiPolygon koordinatalari: [ [ [ [lng, lat], ... ], ...teshiklar ], ...poligonlar ]
+ * Kontur geometriyasi bilan ishlash (MySQL uchun, PostGIS'siz).
+ *
+ * Ichki format — MultiPolygon koordinatalari:
+ *   [ [ [ [lng, lat], [lng, lat], ... ],  ← tashqi chegara
+ *       [ ... ]                           ← ichki teshik (bo'lsa)
+ *     ],
+ *     ...                                 ← keyingi poligon
+ *   ]
  */
 final class Geo
 {
@@ -12,7 +18,11 @@ final class Geo
     private const A  = 6378137.0;
     private const E2 = 0.00669437999014;
 
-    /** GeoJSON geometriyani tekshirib, MultiPolygon koordinatalariga keltiradi. @throws GeoXato */
+    /**
+     * GeoJSON geometriyani tekshirib, MultiPolygon koordinatalariga keltiradi.
+     *
+     * @throws GeoXato
+     */
     public static function normalla(mixed $g): array
     {
         if (! is_array($g) || ! isset($g['type'], $g['coordinates']) || ! is_array($g['coordinates'])) {
@@ -44,13 +54,13 @@ final class Geo
                         throw new GeoXato("Koordinatalar WGS84 (EPSG:4326) da emas. QGIS'da eksport qilishda CRS ni EPSG:4326 qilib tanlang.");
                     }
                     $nuqta = [round($lng, 8), round($lat, 8)];
-                    if (! $h || end($h) !== $nuqta) {
+                    if (! $h || end($h) !== $nuqta) { // ketma-ket takrorlanganini olib tashlash
                         $h[] = $nuqta;
                     }
                 }
 
                 if ($h && $h[0] !== end($h)) {
-                    $h[] = $h[0];
+                    $h[] = $h[0]; // halqani yopish
                 }
                 if (count($h) < 4) {
                     throw new GeoXato("Kontur kamida 3 ta nuqtadan iborat bo'lishi kerak.");
@@ -70,19 +80,19 @@ final class Geo
         return $natija;
     }
 
-    /** Maydon, gektar */
+    /** Maydon, gektar (ellipsoid bo'yicha, dalalar uchun aniqlik 0.01% atrofida) */
     public static function maydonGa(array $multi): float
     {
         return round(self::maydonM2($multi) / 10000, 4);
     }
 
-    /** 1 gradusning shu kenglikdagi uzunligi, metr: [lng bo'yicha, lat bo'yicha] */
+    /** 1 gradusning shu kenglikdagi uzunligi, metr: [uzunlik (lng) bo'yicha, kenglik (lat) bo'yicha] */
     public static function masshtab(float $lat): array
     {
         $f = deg2rad($lat);
         $w = sqrt(1 - self::E2 * sin($f) ** 2);
-        $n = self::A / $w;
-        $m = self::A * (1 - self::E2) / $w ** 3;
+        $n = self::A / $w;                       // birinchi vertikal egrilik radiusi
+        $m = self::A * (1 - self::E2) / $w ** 3; // meridian egrilik radiusi
 
         return [deg2rad(1) * $n * cos($f), deg2rad(1) * $m];
     }
@@ -102,7 +112,7 @@ final class Geo
         return [$x1, $y1, $x2, $y2];
     }
 
-    /** MySQL ST_GeomFromText uchun WKT */
+    /** MySQL ST_GeomFromText uchun WKT (x = lng, y = lat) */
     public static function wkt(array $multi): string
     {
         $poligonlar = array_map(
@@ -121,6 +131,8 @@ final class Geo
         return json_encode(['type' => 'MultiPolygon', 'coordinates' => $multi]);
     }
 
+    // ---------- ichki ----------
+
     private static function maydonM2(array $multi): float
     {
         [$x1, $y1, $x2, $y2] = self::bbox($multi);
@@ -138,7 +150,7 @@ final class Geo
                     $s += $ax * $by - $bx * $ay;
                 }
                 $a = abs($s) / 2;
-                $jami += $i === 0 ? $a : -$a;
+                $jami += $i === 0 ? $a : -$a; // teshiklar ayiriladi
             }
         }
 
@@ -147,14 +159,15 @@ final class Geo
 
     private static function ozKesishadi(array $h): bool
     {
-        $n = count($h) - 1;
+        $n = count($h) - 1; // kesmalar soni
         if ($n > 3000) {
-            return false;
+            return false; // juda katta konturlarda tekshirish sekin — o'tkazib yuboramiz
         }
+
         for ($i = 0; $i < $n; $i++) {
             for ($j = $i + 1; $j < $n; $j++) {
                 if ($j === $i + 1 || ($i === 0 && $j === $n - 1)) {
-                    continue;
+                    continue; // qo'shni kesmalar
                 }
                 if (self::kesmalarKesishadi($h[$i], $h[$i + 1], $h[$j], $h[$j + 1])) {
                     return true;
@@ -182,6 +195,7 @@ final class Geo
             || ($d4 === 0 && self::kesmadami($p1, $p2, $p4));
     }
 
+    /** -1, 0, 1 */
     private static function yonalish(array $a, array $b, array $c): int
     {
         $v = ($b[0] - $a[0]) * ($c[1] - $a[1]) - ($b[1] - $a[1]) * ($c[0] - $a[0]);

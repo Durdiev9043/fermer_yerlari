@@ -9,7 +9,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Tuman extends Model
 {
     protected $table = 'tumanlar';
-    protected $fillable = ['nomi'];
+    protected $fillable = ['nomi', 'viloyat_id'];
+
+    public function viloyat(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Viloyat::class);
+    }
 
     public function fermerlar(): HasMany
     {
@@ -30,8 +35,9 @@ class Tuman extends Model
     {
         $u ??= auth()->user();
 
-        if ($u && ! $u->superAdminmi()) {
-            $q->where('id', $u->tuman_id);
+        $ids = $u?->ruxsatliTumanIdlar();
+        if ($u && $ids !== null) {
+            $q->whereIn('tumanlar.id', $ids);
         }
 
         return $q;

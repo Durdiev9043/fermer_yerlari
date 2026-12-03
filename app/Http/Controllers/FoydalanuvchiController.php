@@ -2,15 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Tuman;
 use App\Models\User;
+use App\Models\Viloyat;
 use App\Support\Jurnal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 
 /**
- * Super admin — barcha foydalanuvchilarni boshqaradi.
- * Tuman rahbari — faqat o'z tumanidagi operator va xodimlarni.
+ * Foydalanuvchilarni boshqarish:
+ *  - super admin — hammasi;
+ *  - viloyat rahbari — o'z viloyatidagi viloyat operatori/xodimi va tumanlardagi tuman rollari;
+ *  - tuman rahbari — o'z tumanidagi operator va xodimlar.
+ * Kim kimni yarata olishi config/ruxsatlar.php dagi "yaratadi" bilan belgilanadi.
  */
 class FoydalanuvchiController extends Controller
 {
@@ -18,20 +23,23 @@ class FoydalanuvchiController extends Controller
     {
         $u = auth()->user();
 
-        $royxat = User::with('tuman:id,nomi')
-            ->when(! $u->superAdminmi(), fn ($q) => $q->where('tuman_id', $u->tuman_id)->where('rol', '!=', User::SUPER))
+        $royxat = User::boshqaruvda($u)->with(['tuman:id,nomi', 'viloyat:id,nomi'])
+            ->when($r->filled('viloyat_id'), fn ($q) => $q->where(fn ($w) => $w
+                ->where('viloyat_id', $r->integer('viloyat_id'))
+                ->orWhereIn('tuman_id', Tuman::where('viloyat_id', $r->integer('viloyat_id'))->select('id'))))
             ->when($r->filled('tuman_id'), fn ($q) => $q->where('tuman_id', $r->integer('tuman_id')))
             ->when($r->filled('rol'), fn ($q) => $q->where('rol', $r->rol))
             ->when($r->filled('q'), fn ($q) => $q->where(fn ($w) => $w
                 ->where('name', 'like', '%' . $r->q . '%')
                 ->orWhere('login', 'like', '%' . $r->q . '%')))
-            ->orderByRaw("CASE rol WHEN 'super_admin' THEN 0 WHEN 'tuman_rahbari' THEN 1 WHEN 'operator' THEN 2 ELSE 3 END")
+            ->orderByRaw($this->rolTartibi())
             ->orderBy('name')
             ->paginate(30)
             ->withQueryString();
 
         return view('foydalanuvchilar.index', [
             'foydalanuvchilar' => $royxat,
+            'viloyatlar'       => Viloyat::ruxsatli()->orderBy('nomi')->get(['id', 'nomi']),
             'tumanlar'         => $this->tumanlar(),
             'rollar'           => User::rollar(),
         ]);
@@ -39,11 +47,13 @@ class FoydalanuvchiController extends Controller
 
     public function create()
     {
-        return view('foydalanuvchilar.form', [
-            'f'        => new User(['faol' => true, 'tuman_id' => auth()->user()->tuman_id]),
-            'tumanlar' => $this->tumanlar(),
-            'rollar'   => $this->ruxsatliRollar(),
-        ]);
+        $u = auth()->user();
+
+        return $this->forma(new User([
+            'faol'       => true,
+            'viloyat_id' => $u->daraja() === 'viloyat' ? $u->viloyat_id : null,
+            'tuman_id'   => $u->daraja() === 'tuman' ? $u->tuman_id : null,
+        ]));
     }
 
     public function store(Request $r)
@@ -58,23 +68,22 @@ class FoydalanuvchiController extends Controller
     {
         $this->tahrirlashMumkin($user);
 
-        return view('foydalanuvchilar.form', [
-            'f'        => $user,
-            'tumanlar' => $this->tumanlar(),
-            'rollar'   => $this->ruxsatliRollar(),
-        ]);
+        return $this->forma($user);
     }
 
     public function update(Request $r, User $user)
     {
         $this->tahrirlashMumkin($user);
-        $data = $this->tekshir($r, $user);
 
-        // O'zini bloklash yoki rolini tushirishning oldini olish
+        // O'z rolini, hududini va faolligini o'zgartirib bo'lmaydi
         if ($user->is(auth()->user())) {
-            unset($data['rol'], $data['faol'], $data['tuman_id']);
+            $r->merge([
+                'rol' => $user->rol, 'viloyat_id' => $user->viloyat_id, 'tuman_id' => $user->tuman_id,
+                'faol' => $user->faol ? '1' : '0',
+            ]);
         }
 
+        $data = $this->tekshir($r, $user);
         $eski = $user->getOriginal();
         $user->update($data);
         Jurnal::ozgarish($user, $eski);
@@ -84,57 +93,114 @@ class FoydalanuvchiController extends Controller
 
     // ---------- yordamchilar ----------
 
+    private function forma(User $f)
+    {
+        $rollar = $this->ruxsatliRollar();
+        // O'zini tahrirlayotganda ro'yxatda o'z roli ham bo'lsin
+        if ($f->exists && ! isset($rollar[$f->rol])) {
+            $rollar[$f->rol] = $f->rolNomi();
+        }
+
+        return view('foydalanuvchilar.form', [
+            'f'          => $f,
+            'viloyatlar' => Viloyat::ruxsatli()->orderBy('nomi')->get(['id', 'nomi']),
+            'tumanlar'   => $this->tumanlar(),
+            'rollar'     => $rollar,
+            'darajalar'  => collect(config('ruxsatlar.rollar'))->map(fn ($x) => $x['daraja'] ?? 'tuman')->all(),
+        ]);
+    }
+
+    /** Joriy foydalanuvchi tayinlay oladigan rollar: ['viloyat_operatori' => 'Viloyat operatori', ...] */
     private function ruxsatliRollar(): array
     {
-        $hammasi = User::rollar();
-
-        return auth()->user()->superAdminmi()
-            ? $hammasi
-            : Arr::only($hammasi, config('ruxsatlar.rahbar_yaratadi', []));
+        return Arr::only(User::rollar(), auth()->user()->yaratadiganRollar());
     }
 
     private function tahrirlashMumkin(User $f): void
     {
         $u = auth()->user();
-        if ($u->superAdminmi()) {
+        if ($u->superAdminmi() || $f->is($u)) {
             return;
         }
 
-        abort_unless(
-            (int) $f->tuman_id === (int) $u->tuman_id && in_array($f->rol, config('ruxsatlar.rahbar_yaratadi', []), true),
-            403,
-            "Bu foydalanuvchini tahrirlashga ruxsatingiz yo'q."
-        );
+        $hududda = match ($f->daraja()) {
+            'viloyat'    => $u->daraja() === 'viloyat' && (int) $f->viloyat_id === (int) $u->viloyat_id,
+            'tuman'      => $u->tumanRuxsati($f->tuman_id),
+            default      => false,
+        };
+
+        abort_unless($hududda && in_array($f->rol, $u->yaratadiganRollar(), true), 403,
+            "Bu foydalanuvchini tahrirlashga ruxsatingiz yo'q.");
     }
 
     private function tekshir(Request $r, ?User $f = null): array
     {
-        $this->tumanniMajburla($r);
+        $u = auth()->user();
+        $ozi = $f && $f->is($u);
+        $ruxsatli = $ozi ? [$f->rol => $f->rolNomi()] : $this->ruxsatliRollar();
+        $daraja = User::rolDarajasi($r->input('rol'));
+
+        // Hudud cheklovi: viloyat rahbari faqat o'z viloyati, tuman rahbari faqat o'z tumani
+        if (! $ozi) {
+            if ($u->daraja() === 'viloyat' && $daraja === 'viloyat') {
+                $r->merge(['viloyat_id' => $u->viloyat_id]);
+            }
+            if ($u->daraja() === 'tuman') {
+                $r->merge(['tuman_id' => $u->tuman_id]);
+            }
+        }
 
         $data = $r->validate([
-            'name'     => 'required|string|max:255',
-            'login'    => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-zA-Z0-9_.-]+$/',
-                           Rule::unique('users', 'login')->ignore($f?->id)],
-            'telefon'  => 'nullable|string|max:20',
-            'email'    => 'nullable|email|max:255',
-            'rol'      => ['required', Rule::in(array_keys($this->ruxsatliRollar()))],
-            'tuman_id' => ['nullable', 'required_unless:rol,' . User::SUPER, 'integer', 'exists:tumanlar,id'],
-            'password' => [$f ? 'nullable' : 'required', 'string', 'min:8', 'confirmed'],
+            'name'       => 'required|string|max:255',
+            'login'      => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-zA-Z0-9_.-]+$/',
+                             Rule::unique('users', 'login')->ignore($f?->id)],
+            'telefon'    => 'nullable|string|max:20',
+            'email'      => 'nullable|email|max:255',
+            'rol'        => ['required', Rule::in(array_keys($ruxsatli))],
+            'viloyat_id' => ['nullable', Rule::requiredIf($daraja === 'viloyat'), 'integer', 'exists:viloyatlar,id'],
+            'tuman_id'   => ['nullable', Rule::requiredIf($daraja === 'tuman'), 'integer', 'exists:tumanlar,id'],
+            'password'   => [$f ? 'nullable' : 'required', 'string', 'min:8', 'confirmed'],
         ], [
-            'login.regex'              => "Login faqat lotin harflari, raqamlar va _ . - belgilaridan iborat bo'lsin.",
-            'tuman_id.required_unless' => 'Tumanni tanlang.',
+            'login.regex'          => "Login faqat lotin harflari, raqamlar va _ . - belgilaridan iborat bo'lsin.",
+            'viloyat_id.required'  => 'Viloyatni tanlang.',
+            'tuman_id.required'    => 'Tumanni tanlang.',
         ], [
             'name' => 'F.I.Sh.', 'login' => 'Login', 'rol' => 'Rol', 'password' => 'Parol',
         ]);
 
         $data['faol'] = $r->boolean('faol');
-        if ($data['rol'] === User::SUPER) {
-            $data['tuman_id'] = null;
+
+        switch ($daraja) {
+            case 'respublika':
+                $data['viloyat_id'] = null;
+                $data['tuman_id'] = null;
+                break;
+            case 'viloyat':
+                $data['tuman_id'] = null;
+                abort_unless($ozi || $u->superAdminmi() || (int) $data['viloyat_id'] === (int) $u->viloyat_id, 403,
+                    "Bu viloyatga foydalanuvchi qo'shishga ruxsatingiz yo'q.");
+                break;
+            default: // tuman
+                abort_unless($ozi || $u->tumanRuxsati((int) $data['tuman_id']), 403,
+                    "Bu tumanga foydalanuvchi qo'shishga ruxsatingiz yo'q.");
+                $data['viloyat_id'] = Tuman::whereKey($data['tuman_id'])->value('viloyat_id');
         }
+
         if (empty($data['password'])) {
             unset($data['password']);
         }
 
         return $data;
+    }
+
+    private function rolTartibi(): string
+    {
+        $tartib = array_keys(config('ruxsatlar.rollar'));
+        $sql = 'CASE rol';
+        foreach ($tartib as $i => $rol) {
+            $sql .= " WHEN '" . str_replace("'", '', $rol) . "' THEN {$i}";
+        }
+
+        return $sql . ' ELSE 99 END';
     }
 }

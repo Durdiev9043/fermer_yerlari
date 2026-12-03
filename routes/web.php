@@ -7,8 +7,12 @@ use App\Http\Controllers\FoydalanuvchiController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\JurnalController;
 use App\Http\Controllers\ProfilController;
+use App\Http\Controllers\RejaController;
+use App\Http\Controllers\ToifaController;
+use App\Http\Controllers\TopshiriqController;
 use App\Http\Controllers\TumanController;
 use App\Http\Controllers\XaritaController;
+use App\Http\Controllers\YonalishController;
 use App\Http\Controllers\YerMaydoniController;
 use App\Http\Middleware\FaolFoydalanuvchi;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +35,14 @@ Route::middleware(['auth', FaolFoydalanuvchi::class])->group(function () {
         Route::post('/fermerlar', [FermerController::class, 'store'])->name('fermerlar.store');
         Route::get('/fermerlar/{fermer}/tahrir', [FermerController::class, 'edit'])->whereNumber('fermer')->name('fermerlar.edit');
         Route::put('/fermerlar/{fermer}', [FermerController::class, 'update'])->whereNumber('fermer')->name('fermerlar.update');
+
+        // Yillik rejalar
+        Route::post('/fermerlar/{fermer}/rejalar', [RejaController::class, 'store'])->whereNumber('fermer')->name('rejalar.store');
+        Route::delete('/rejalar/{reja}', [RejaController::class, 'destroy'])->whereNumber('reja')->name('rejalar.destroy');
+
+        // Og'zaki topshiriqlar
+        Route::post('/fermerlar/{fermer}/topshiriqlar', [TopshiriqController::class, 'store'])->whereNumber('fermer')->name('topshiriqlar.store');
+        Route::post('/topshiriqlar/{topshiriq}/holat', [TopshiriqController::class, 'holat'])->whereNumber('topshiriq')->name('topshiriqlar.holat');
     });
 
     // ---------- Konturlar: tahrirlash ----------
@@ -52,6 +64,7 @@ Route::middleware(['auth', FaolFoydalanuvchi::class])->group(function () {
     Route::middleware('can:ochirish')->group(function () {
         Route::delete('/fermerlar/{fermer}', [FermerController::class, 'destroy'])->whereNumber('fermer')->name('fermerlar.destroy');
         Route::delete('/maydonlar/{maydon}', [YerMaydoniController::class, 'destroy'])->whereNumber('maydon')->name('maydonlar.destroy');
+        Route::delete('/topshiriqlar/{topshiriq}', [TopshiriqController::class, 'destroy'])->whereNumber('topshiriq')->name('topshiriqlar.destroy');
     });
 
     // ---------- Ko'rish ----------
@@ -65,6 +78,7 @@ Route::middleware(['auth', FaolFoydalanuvchi::class])->group(function () {
 
         Route::get('/fermerlar', [FermerController::class, 'index'])->name('fermerlar.index');
         Route::get('/fermerlar/{fermer}', [FermerController::class, 'show'])->whereNumber('fermer')->name('fermerlar.show');
+        Route::get('/topshiriqlar', [TopshiriqController::class, 'index'])->name('topshiriqlar.index');
     });
 
     // ---------- Import ----------
@@ -84,12 +98,31 @@ Route::middleware(['auth', FaolFoydalanuvchi::class])->group(function () {
         Route::put('/foydalanuvchilar/{user}', [FoydalanuvchiController::class, 'update'])->whereNumber('user')->name('foydalanuvchilar.update');
     });
 
-    // ---------- Tumanlar (super admin) ----------
+    // ---------- Hududlar: viloyatlar va tumanlar (super admin) ----------
     Route::middleware('can:tumanlar')->group(function () {
-        Route::get('/tumanlar', [TumanController::class, 'index'])->name('tumanlar.index');
+        Route::get('/hududlar', [TumanController::class, 'index'])->name('tumanlar.index');
+        Route::post('/viloyatlar', [TumanController::class, 'viloyatStore'])->name('viloyatlar.store');
+        Route::put('/viloyatlar/{viloyat}', [TumanController::class, 'viloyatUpdate'])->whereNumber('viloyat')->name('viloyatlar.update');
+        Route::delete('/viloyatlar/{viloyat}', [TumanController::class, 'viloyatDestroy'])->whereNumber('viloyat')->name('viloyatlar.destroy');
         Route::post('/tumanlar', [TumanController::class, 'store'])->name('tumanlar.store');
         Route::put('/tumanlar/{tuman}', [TumanController::class, 'update'])->whereNumber('tuman')->name('tumanlar.update');
         Route::delete('/tumanlar/{tuman}', [TumanController::class, 'destroy'])->whereNumber('tuman')->name('tumanlar.destroy');
+    });
+
+    // ---------- Fermer toifalari (super admin) ----------
+    Route::middleware('can:toifalar')->group(function () {
+        Route::get('/toifalar', [ToifaController::class, 'index'])->name('toifalar.index');
+        Route::post('/toifalar', [ToifaController::class, 'store'])->name('toifalar.store');
+        Route::put('/toifalar/{toifa}', [ToifaController::class, 'update'])->whereNumber('toifa')->name('toifalar.update');
+        Route::delete('/toifalar/{toifa}', [ToifaController::class, 'destroy'])->whereNumber('toifa')->name('toifalar.destroy');
+    });
+
+    // ---------- Fermer yo'nalishlari (super admin) ----------
+    Route::middleware('can:yonalishlar')->group(function () {
+        Route::get('/yonalishlar', [YonalishController::class, 'index'])->name('yonalishlar.index');
+        Route::post('/yonalishlar', [YonalishController::class, 'store'])->name('yonalishlar.store');
+        Route::put('/yonalishlar/{yonalish}', [YonalishController::class, 'update'])->whereNumber('yonalish')->name('yonalishlar.update');
+        Route::delete('/yonalishlar/{yonalish}', [YonalishController::class, 'destroy'])->whereNumber('yonalish')->name('yonalishlar.destroy');
     });
 
     // ---------- Jurnal ----------

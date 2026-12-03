@@ -83,7 +83,7 @@ class MobilController extends Controller
     public function maydon(YerMaydoni $maydon): JsonResponse
     {
         $this->tumanTekshir($maydon->tuman_id);
-        $maydon->load(['tuman:id,nomi', 'fermer:id,nomi,stir']);
+        $maydon->load(YerMaydoni::fermerBilan());
 
         $tarix = $maydon->tarix()->with('fermer:id,nomi,stir')->orderByDesc('dan')->orderByDesc('id')->get()
             ->map(fn ($t) => [
@@ -99,7 +99,20 @@ class MobilController extends Controller
                 'geometriya' => $maydon->geojson ? json_decode($maydon->geojson) : null,
             ],
             'tarix'  => $tarix,
+            // Fermerning to'liq ma'lumoti: rahbar, telefon, soliq qarzi, yillik rejalar, topshiriqlar
+            'fermer' => $maydon->fermer_id ? Fermer::find($maydon->fermer_id)?->karta() : null,
         ]);
+    }
+
+    /** GET /api/v1/fermerlar/{id} — fermerning to'liq kartasi */
+    public function fermer(Fermer $fermer): JsonResponse
+    {
+        $this->tumanTekshir($fermer->tuman_id);
+
+        $konturlar = YerMaydoni::yengil()->where('fermer_id', $fermer->id)->orderBy('kontur_raqami')->get()
+            ->map(fn ($m) => ['id' => $m->id, 'kontur_raqami' => $m->kontur_raqami, 'maydon_ga' => $m->maydon_ga, 'chizilgan' => $m->chizilganmi()]);
+
+        return response()->json($fermer->karta() + ['konturlar' => $konturlar]);
     }
 
     /** GET /api/v1/nuqta?lat=&lng= — shu nuqta qaysi kontur ichida (o'z tumani bo'yicha) */
@@ -112,7 +125,7 @@ class MobilController extends Controller
         $lat = (float) $d['lat'];
         $lng = (float) $d['lng'];
 
-        $m = YerMaydoni::ruxsatli()->yengil()->with(['tuman:id,nomi', 'fermer:id,nomi,stir'])
+        $m = YerMaydoni::ruxsatli()->yengil()->with(YerMaydoni::fermerBilan())
             ->whereNotNull('chegara')
             ->where('min_lng', '<=', $lng)->where('max_lng', '>=', $lng)
             ->where('min_lat', '<=', $lat)->where('max_lat', '>=', $lat)
@@ -124,7 +137,7 @@ class MobilController extends Controller
 
     private function foydalanuvchi(User $u): array
     {
-        $u->loadMissing('tuman:id,nomi');
+        $u->loadMissing(['tuman:id,nomi', 'viloyat:id,nomi']);
         $gate = Gate::forUser($u);
 
         return [
@@ -133,7 +146,11 @@ class MobilController extends Controller
             'login'     => $u->login,
             'rol'       => $u->rol,
             'rol_nomi'  => $u->rolNomi(),
-            'tuman'     => $u->tuman ? ['id' => $u->tuman->id, 'nomi' => $u->tuman->nomi] : null,
+            'daraja'    => $u->daraja(),
+            'viloyat'   => $u->viloyat ? ['id' => $u->viloyat->id, 'nomi' => $u->viloyat->nomi] : null,
+            'tuman'     => $u->daraja() === 'tuman' && $u->tuman ? ['id' => $u->tuman->id, 'nomi' => $u->tuman->nomi] : null,
+            // true — bir nechta tumanni ko'radi va ilovada tumanni o'zi tanlaydi
+            'tuman_tanlash' => $u->kopTumanlimi(),
             'ruxsatlar' => collect(User::RUXSATLAR)->mapWithKeys(fn ($p) => [$p => $gate->allows($p)])->all(),
         ];
     }

@@ -4,19 +4,25 @@
 |--------------------------------------------------------------------------
 | Rollar va ruxsatlar
 |--------------------------------------------------------------------------
-| Har bir rol qaysi amallarni bajara olishini shu yerda o'zgartirasiz.
-| Super admin hamma narsaga ruxsatli ('*'), barcha tumanlarni ko'radi.
-| Qolgan rollar faqat o'z tumani ma'lumotlarini ko'radi.
+| daraja — foydalanuvchi qaysi hududni ko'radi:
+|   respublika – barcha viloyat va tumanlar (super admin)
+|   viloyat    – o'z viloyatidagi barcha tumanlar
+|   tuman      – faqat o'z tumani
 |
-| Ruxsatlar:
-|   korish           – bosh sahifa, xarita, konturlar va fermerlar ro'yxatini ko'rish
-|   fermer.tahrir    – fermer qo'shish va tahrirlash
+| ruxsatlar — nimalar qila oladi:
+|   korish           – bosh sahifa, xarita, konturlar, fermerlar, topshiriqlarni ko'rish
+|   fermer.tahrir    – fermer, soliq qarzi, rejalar va topshiriqlarni kiritish
 |   maydon.tahrir    – kontur qo'shish, xaritada chizish, tahrirlash
-|   ochirish         – fermer va konturlarni butunlay o'chirish
+|   ochirish         – fermer, kontur va topshiriqlarni o'chirish
 |   import           – CSV (Excel) va GeoJSON fayldan import
-|   foydalanuvchilar – o'z tumani foydalanuvchilarini boshqarish
+|   foydalanuvchilar – o'z hududidagi foydalanuvchilarni boshqarish ("yaratadi" ro'yxatidagi rollar)
 |   jurnal           – kim nima o'zgartirganini ko'rish
-|   tumanlar         – tumanlar ro'yxatini boshqarish
+|   tumanlar         – viloyat va tumanlar ro'yxatini boshqarish (faqat super admin)
+|   toifalar         – o'z tumani fermer toifalari ro'yxatini yuritish (tuman operatori; super admin — hammasi)
+|   yonalishlar      – fermer yo'nalishlari ro'yxatini boshqarish (faqat super admin)
+|   toifa.belgilash  – fermerga toifa belgilash (tuman rahbari va tuman operatori)
+|
+| yaratadi — shu roldagi foydalanuvchi qaysi rollardagi foydalanuvchilarni yarata oladi
 */
 
 return [
@@ -24,23 +30,50 @@ return [
     'rollar' => [
         'super_admin' => [
             'nomi'      => 'Super admin',
+            'daraja'    => 'respublika',
             'ruxsatlar' => ['*'],
+            'yaratadi'  => ['*'],
         ],
+
+        // ---- Viloyat darajasi ----
+        'viloyat_rahbari' => [
+            'nomi'      => 'Viloyat rahbari',
+            'daraja'    => 'viloyat',
+            'ruxsatlar' => ['korish', 'fermer.tahrir', 'maydon.tahrir', 'ochirish', 'import', 'foydalanuvchilar', 'jurnal'],
+            'yaratadi'  => ['viloyat_operatori', 'viloyat_xodimi', 'tuman_rahbari', 'operator', 'xodim'],
+        ],
+        'viloyat_operatori' => [
+            'nomi'      => 'Viloyat operatori',
+            'daraja'    => 'viloyat',
+            'ruxsatlar' => ['korish', 'fermer.tahrir', 'maydon.tahrir', 'import'],
+            'yaratadi'  => [],
+        ],
+        'viloyat_xodimi' => [
+            'nomi'      => 'Viloyat xodimi',
+            'daraja'    => 'viloyat',
+            'ruxsatlar' => ['korish'],
+            'yaratadi'  => [],
+        ],
+
+        // ---- Tuman darajasi ----
         'tuman_rahbari' => [
             'nomi'      => 'Tuman rahbari',
-            'ruxsatlar' => ['korish', 'fermer.tahrir', 'maydon.tahrir', 'ochirish', 'import', 'foydalanuvchilar', 'jurnal'],
+            'daraja'    => 'tuman',
+            'ruxsatlar' => ['korish', 'fermer.tahrir', 'toifa.belgilash', 'maydon.tahrir', 'ochirish', 'import', 'foydalanuvchilar', 'jurnal'],
+            'yaratadi'  => ['operator', 'xodim'],
         ],
         'operator' => [
-            'nomi'      => 'Operator',
-            'ruxsatlar' => ['korish', 'fermer.tahrir', 'maydon.tahrir', 'import'],
+            'nomi'      => 'Tuman operatori',
+            'daraja'    => 'tuman',
+            'ruxsatlar' => ['korish', 'fermer.tahrir', 'toifa.belgilash', 'toifalar', 'maydon.tahrir', 'import'],
+            'yaratadi'  => [],
         ],
         'xodim' => [
-            'nomi'      => 'Xodim',
+            'nomi'      => 'Tuman xodimi',
+            'daraja'    => 'tuman',
             'ruxsatlar' => ['korish'],
+            'yaratadi'  => [],
         ],
     ],
-
-    // Tuman rahbari o'z tumani uchun qaysi rollardagi foydalanuvchilarni yarata oladi
-    'rahbar_yaratadi' => ['operator', 'xodim'],
 
 ];

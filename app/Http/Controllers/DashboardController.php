@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Fermer;
+use App\Models\FermerToifa;
+use App\Models\FermerYonalish;
+use App\Models\Topshiriq;
 use App\Models\Tuman;
 use App\Models\YerMaydoni;
 
@@ -18,10 +21,24 @@ class DashboardController extends Controller
             COALESCE(SUM(maydon_ga), 0)                AS xarita_ga
         ")->first();
 
+        // Eslatmalar: muddati o'tgan yoki 3 kun ichida tugaydigan bajarilmagan topshiriqlar
+        $eslatmalar = Topshiriq::ruxsatli()->faol()->with('fermer:id,nomi,telefon')
+            ->whereNotNull('muddat')->whereDate('muddat', '<=', today()->addDays(3))
+            ->muhimlikBoyicha()->limit(15)->get();
+
         return view('dashboard', [
+            'eslatmalar'    => $eslatmalar,
+            'toifalar'      => FermerToifa::ruxsatli()->withCount(['fermerlar' => fn ($q) => $q->ruxsatli()])
+                ->orderBy('tartib')->orderBy('nomi')->get(),
+            'toifasiz'      => Fermer::ruxsatli()->whereNull('toifa_id')->count(),
+            'yonalishlar'   => FermerYonalish::withCount(['fermerlar' => fn ($q) => $q->ruxsatli()])
+                ->orderBy('tartib')->orderBy('nomi')->get(),
+            'faolTopshiriq' => Topshiriq::ruxsatli()->faol()->count(),
+            'qarz'          => Fermer::ruxsatli()->where('soliq_qarzi', '>', 0)->toBase()
+                ->selectRaw('COUNT(*) AS soni, COALESCE(SUM(soliq_qarzi), 0) AS jami')->first(),
             'jami'       => $jami,
             'fermerSoni' => Fermer::ruxsatli()->count(),
-            'tumanlar'   => Tuman::ruxsatli()
+            'tumanlar'   => Tuman::ruxsatli()->with('viloyat:id,nomi')
                 ->withCount([
                     'fermerlar',
                     'maydonlar',

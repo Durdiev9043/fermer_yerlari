@@ -1,10 +1,13 @@
 @extends('layout')
 @section('title', $f->exists ? 'Foydalanuvchini tahrirlash' : 'Yangi foydalanuvchi')
 
-@php($ozi = $f->exists && $f->is(auth()->user()))
+@php
+    $ozi = $f->exists && $f->is(auth()->user());
+    $joriyRol = old('rol', $f->rol ?? array_key_last($rollar));
+@endphp
 
 @section('content')
-<div class="container py-4" style="max-width: 720px">
+<div class="container py-4" style="max-width: 760px">
     <h4>{{ $f->exists ? 'Foydalanuvchini tahrirlash' : 'Yangi foydalanuvchi' }}</h4>
 
     <form method="POST" action="{{ $f->exists ? route('foydalanuvchilar.update', $f) : route('foydalanuvchilar.store') }}"
@@ -30,20 +33,33 @@
             </div>
         </div>
 
+        {{-- Rol va hudud --}}
         <div class="row g-2 mb-3">
             <div class="col-md-6">
                 <label class="form-label">Rol *</label>
                 <select name="rol" id="rol" class="form-select @error('rol') is-invalid @enderror" @disabled($ozi)>
                     @foreach ($rollar as $k => $v)
-                        <option value="{{ $k }}" @selected(old('rol', $f->rol ?? 'xodim') === $k)>{{ $v }}</option>
+                        <option value="{{ $k }}" data-daraja="{{ $darajalar[$k] ?? 'tuman' }}" @selected($joriyRol === $k)>{{ $v }}</option>
                     @endforeach
                 </select>
                 @error('rol')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 @if ($ozi)
                     <input type="hidden" name="rol" value="{{ $f->rol }}">
-                    <div class="form-text">O'z rolingizni o'zgartira olmaysiz.</div>
+                    <div class="form-text">O'z rolingiz va hududingizni o'zgartira olmaysiz.</div>
                 @endif
             </div>
+
+            <div class="col-md-6" id="viloyat-blok">
+                <label class="form-label">Viloyat *</label>
+                <select name="viloyat_id" class="form-select @error('viloyat_id') is-invalid @enderror" @disabled($ozi)>
+                    @if ($viloyatlar->count() > 1)<option value="">— tanlang —</option>@endif
+                    @foreach ($viloyatlar as $v)
+                        <option value="{{ $v->id }}" @selected(old('viloyat_id', $f->viloyat_id) == $v->id)>{{ $v->nomi }}</option>
+                    @endforeach
+                </select>
+                @error('viloyat_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+
             <div class="col-md-6" id="tuman-blok">
                 <label class="form-label">Tuman *</label>
                 <select name="tuman_id" class="form-select @error('tuman_id') is-invalid @enderror" @disabled($ozi)>
@@ -89,22 +105,32 @@
 
     <div class="card card-body mt-4 small">
         <b>Rollar:</b>
-        <ul class="mb-0">
-            <li><b>Super admin</b> — barcha tumanlar, foydalanuvchilar, tumanlar ro'yxati, jurnal.</li>
-            <li><b>Tuman rahbari</b> — o'z tumani: ko'rish, tahrirlash, o'chirish, import, operator va xodimlarni boshqarish, jurnal.</li>
-            <li><b>Operator</b> — o'z tumani: fermer va konturlarni kiritish, xaritada chizish, import.</li>
-            <li><b>Xodim</b> — o'z tumani: faqat ko'rish (xarita, ro'yxatlar, Excel'ga yuklab olish).</li>
-        </ul>
-        <div class="text-muted mt-1">Ruxsatlarni <code>config/ruxsatlar.php</code> faylida o'zgartirish mumkin.</div>
+        <table class="table table-sm small mb-1 mt-1">
+            <tr><td><b>Super admin</b></td><td>Barcha viloyat va tumanlar; hududlar, toifalar, barcha foydalanuvchilar.</td></tr>
+            <tr><td><b>Viloyat rahbari</b></td><td>O'z viloyatidagi barcha tumanlar: ko'rish, kiritish, o'chirish, import, jurnal; viloyat operatori/xodimi va tuman foydalanuvchilarini qo'shadi.</td></tr>
+            <tr><td><b>Viloyat operatori</b></td><td>O'z viloyatidagi barcha tumanlar: fermer va konturlarni kiritish, import.</td></tr>
+            <tr><td><b>Viloyat xodimi</b></td><td>O'z viloyatidagi barcha tumanlar: faqat ko'rish.</td></tr>
+            <tr><td><b>Tuman rahbari</b></td><td>O'z tumani: ko'rish, kiritish, o'chirish, import, jurnal; tuman operatori va xodimini qo'shadi.</td></tr>
+            <tr><td><b>Tuman operatori</b></td><td>O'z tumani: fermer va konturlarni kiritish, import.</td></tr>
+            <tr><td><b>Tuman xodimi</b></td><td>O'z tumani: faqat ko'rish.</td></tr>
+        </table>
+        <div class="text-muted">Ruxsatlarni <code>config/ruxsatlar.php</code> faylida o'zgartirish mumkin.</div>
     </div>
 </div>
 @endsection
 
 @push('scripts')
 <script>
+// Rol darajasiga qarab viloyat yoki tuman maydonini ko'rsatish
 (function () {
-    const rol = document.getElementById('rol'), blok = document.getElementById('tuman-blok');
-    const yangila = () => blok.classList.toggle('d-none', rol.value === 'super_admin');
+    const rol = document.getElementById('rol');
+    const viloyat = document.getElementById('viloyat-blok');
+    const tuman = document.getElementById('tuman-blok');
+    function yangila() {
+        const d = rol.options[rol.selectedIndex]?.dataset.daraja || 'tuman';
+        viloyat.classList.toggle('d-none', d !== 'viloyat');
+        tuman.classList.toggle('d-none', d !== 'tuman');
+    }
     rol.addEventListener('change', yangila);
     yangila();
 })();

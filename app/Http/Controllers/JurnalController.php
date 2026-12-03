@@ -13,7 +13,7 @@ class JurnalController extends Controller
         $u = auth()->user();
 
         $amallar = Amal::with('user:id,name,login')
-            ->when(! $u->superAdminmi(), fn ($q) => $q->where('tuman_id', $u->tuman_id))
+            ->when($u->ruxsatliTumanIdlar() !== null, fn ($q) => $q->whereIn('tuman_id', $u->ruxsatliTumanIdlar()))
             ->when($r->filled('tuman_id'), fn ($q) => $q->where('tuman_id', $r->integer('tuman_id')))
             ->when($r->filled('user_id'), fn ($q) => $q->where('user_id', $r->integer('user_id')))
             ->when($r->filled('obyekt'), fn ($q) => $q->where('obyekt', $r->obyekt))
@@ -25,8 +25,7 @@ class JurnalController extends Controller
             ->paginate(50)
             ->withQueryString();
 
-        $foydalanuvchilar = User::when(! $u->superAdminmi(), fn ($q) => $q->where('tuman_id', $u->tuman_id))
-            ->orderBy('name')->get(['id', 'name']);
+        $foydalanuvchilar = User::boshqaruvda($u)->orderBy('name')->get(['id', 'name']);
 
         return view('jurnal.index', [
             'amallar'          => $amallar,
