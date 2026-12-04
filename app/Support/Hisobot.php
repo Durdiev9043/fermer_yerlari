@@ -22,12 +22,12 @@ class Hisobot
     }
 
     /** Hisobotlarning hammasi bitta massivda */
-    public function hammasi(?int $yil = null): array
+    public function hammasi(?int $yil = null, ?string $rejaEkin = null, ?string $rejaHolat = null): array
     {
         return [
             'ekinlar'    => $this->ekinlar($yil),
             'toifalar'   => $this->toifalar(),
-            'rejalar'    => $this->rejalar($yil),
+            'rejalar'    => $this->rejalar($yil, $rejaEkin, $rejaHolat),
             'qarzdorlik' => $this->qarzdorlik(),
         ];
     }
@@ -203,7 +203,11 @@ class Hisobot
     }
 
     /** Reja bajarilishi: ko'rsatkichlar kesimida jami va fermerlar ro'yxati (eng pastdan) */
-    public function rejalar(?int $yil = null): array
+    /**
+     * Reja bajarilishi. $ekin — faqat shu ekin (ko'rsatkich) bo'yicha; $holat — bajargan | bajarmagan | kiritilmagan.
+     * guruhlar — har bir ekin (va birlik) uchun alohida: jami reja, bajarildi, foiz, fermerlar soni va fermerlar ro'yxati.
+     */
+    public function rejalar(?int $yil = null, ?string $ekin = null, ?string $holat = null): array
     {
         $asos = fn () => $this->rejaSorovi();
 
@@ -211,13 +215,24 @@ class Hisobot
             ->map(fn ($y) => (int) $y)->values()->all();
         $yil ??= $yillar[0] ?? (int) now()->year;
 
-        $korsatkichlar = $asos()->where('fermer_rejalar.yil', $yil)
+        // Shu yildagi ekinlar (filtr uchun) va tanlangan ekinning bazadagi yozilishlari
+        $nomlar = $asos()->where('fermer_rejalar.yil', $yil)->distinct()->pluck('fermer_rejalar.korsatkich');
+        $ekinlar = $nomlar->map(fn ($n) => Ekin::rasmiy($n))->unique(fn ($n) => Ekin::kalit($n))
+            ->sortBy(fn ($n) => [EkinTuri::top($n, false)?->tartib ?? 9999, $n])->values()->all();
+        $ekin = $ekin !== null && trim($ekin) !== '' ? Ekin::rasmiy($ekin) : null;
+        $tanlangan = $ekin === null ? null : $nomlar->filter(fn ($n) => Ekin::teng($n, $ekin))->values()->all();
+        $filtr = fn ($q) => $q->where('fermer_rejalar.yil', $yil)
+            ->when($tanlangan !== null, fn ($q) => $q->whereIn('fermer_rejalar.korsatkich', $tanlangan ?: ['—']));
+
+        $korsatkichlar = $filtr($asos())
             ->selectRaw("fermer_rejalar.korsatkich, fermer_rejalar.birlik,
                          COUNT(DISTINCT fermer_rejalar.fermer_id) AS fermerlar,
                          COALESCE(SUM(fermer_rejalar.reja), 0) AS reja,
                          COALESCE(SUM(fermer_rejalar.bajarildi), 0) AS bajarildi,
                          COALESCE(SUM(CASE WHEN fermer_rejalar.bajarildi IS NOT NULL THEN fermer_rejalar.reja END), 0) AS reja_kiritilgan,
-                         SUM(CASE WHEN fermer_rejalar.bajarildi IS NOT NULL AND fermer_rejalar.bajarildi < fermer_rejalar.reja THEN 1 ELSE 0 END) AS bajarmaganlar")
+                         SUM(CASE WHEN fermer_rejalar.bajarildi IS NOT NULL AND fermer_rejalar.bajarildi >= fermer_rejalar.reja THEN 1 ELSE 0 END) AS bajarganlar,
+                         SUM(CASE WHEN fermer_rejalar.bajarildi IS NOT NULL AND fermer_rejalar.bajarildi < fermer_rejalar.reja THEN 1 ELSE 0 END) AS bajarmaganlar,
+                         SUM(CASE WHEN fermer_rejalar.bajarildi IS NULL THEN 1 ELSE 0 END) AS kiritilmagan")
             ->groupBy('fermer_rejalar.korsatkich', 'fermer_rejalar.birlik')
             ->orderBy('fermer_rejalar.korsatkich')
             ->get()
@@ -229,30 +244,67 @@ class Hisobot
                 'bajarildi'     => round((float) $r->bajarildi, 2),
                 // Foiz faqat bajarilishi kiritilgan rejalar bo'yicha
                 'foiz'          => (float) $r->reja_kiritilgan > 0 ? round($r->bajarildi * 100 / $r->reja_kiritilgan, 1) : null,
+                'bajarganlar'   => (int) $r->bajarganlar,
                 'bajarmaganlar' => (int) $r->bajarmaganlar,
+                'kiritilmagan'  => (int) $r->kiritilmagan,
             ])->values()->all();
 
-        $fermerlar = $asos()->where('fermer_rejalar.yil', $yil)
+        $fermerlar = $filtr($asos())
             ->leftJoin('tumanlar', 'tumanlar.id', '=', 'fermerlar.tuman_id')
+            ->when($holat === 'bajargan', fn ($q) => $q->whereNotNull('fermer_rejalar.bajarildi')->whereColumn('fermer_rejalar.bajarildi', '>=', 'fermer_rejalar.reja'))
+            ->when($holat === 'bajarmagan', fn ($q) => $q->whereNotNull('fermer_rejalar.bajarildi')->whereColumn('fermer_rejalar.bajarildi', '<', 'fermer_rejalar.reja'))
+            ->when($holat === 'kiritilmagan', fn ($q) => $q->whereNull('fermer_rejalar.bajarildi'))
             ->select('fermerlar.id AS fermer_id', 'fermerlar.nomi AS fermer', 'tumanlar.nomi AS tuman',
-                     'fermer_rejalar.korsatkich', 'fermer_rejalar.birlik', 'fermer_rejalar.reja', 'fermer_rejalar.bajarildi')
+                     'fermer_rejalar.korsatkich', 'fermer_rejalar.birlik', 'fermer_rejalar.reja', 'fermer_rejalar.bajarildi', 'fermer_rejalar.hosildan')
             ->selectRaw('CASE WHEN fermer_rejalar.bajarildi IS NULL OR fermer_rejalar.reja = 0 THEN NULL
                               ELSE ROUND(fermer_rejalar.bajarildi * 100 / fermer_rejalar.reja, 1) END AS foiz')
             ->orderByRaw('foiz IS NULL, foiz')
-            ->limit(500)
+            ->limit(3000)
             ->get()
             ->map(fn ($r) => [
                 'fermer_id'  => (int) $r->fermer_id,
                 'fermer'     => $r->fermer,
                 'tuman'      => $r->tuman,
-                'korsatkich' => $r->korsatkich,
+                'korsatkich' => Ekin::rasmiy($r->korsatkich),
                 'birlik'     => $r->birlik,
                 'reja'       => (float) $r->reja,
                 'bajarildi'  => $r->bajarildi === null ? null : (float) $r->bajarildi,
                 'foiz'       => $r->foiz === null ? null : (float) $r->foiz,
-            ])->values()->all();
+                'avtomatik'  => (bool) $r->hosildan,
+            ])->values();
 
-        return ['yil' => $yil, 'yillar' => $yillar, 'korsatkichlar' => $korsatkichlar, 'fermerlar' => $fermerlar];
+        // Har bir ekin (va birlik) uchun alohida hisob
+        $guruhlar = $fermerlar->groupBy(fn ($r) => $r['korsatkich'] . '|' . $r['birlik'])
+            ->map(function ($g) {
+                $kiritilgan = $g->whereNotNull('bajarildi');
+                $rejaK = $kiritilgan->sum('reja');
+
+                return [
+                    'korsatkich'    => $g->first()['korsatkich'],
+                    'birlik'        => $g->first()['birlik'],
+                    'fermerlar'     => $g->pluck('fermer_id')->unique()->count(),
+                    'reja'          => round($g->sum('reja'), 2),
+                    'bajarildi'     => round($kiritilgan->sum('bajarildi'), 2),
+                    'foiz'          => $rejaK > 0 ? round($kiritilgan->sum('bajarildi') * 100 / $rejaK, 1) : null,
+                    'bajarganlar'   => $kiritilgan->filter(fn ($r) => $r['bajarildi'] >= $r['reja'])->count(),
+                    'bajarmaganlar' => $kiritilgan->filter(fn ($r) => $r['bajarildi'] < $r['reja'])->count(),
+                    'kiritilmagan'  => $g->whereNull('bajarildi')->count(),
+                    'qatorlar'      => $g->values()->all(),
+                ];
+            })
+            ->sortBy(fn ($g) => [EkinTuri::top($g['korsatkich'], false)?->tartib ?? 9999, $g['korsatkich']])
+            ->values()->all();
+
+        return [
+            'yil'           => $yil,
+            'yillar'        => $yillar,
+            'ekinlar'       => $ekinlar,
+            'ekin'          => $ekin,
+            'holat'         => $holat,
+            'korsatkichlar' => $korsatkichlar,
+            'guruhlar'      => $guruhlar,
+            'fermerlar'     => $fermerlar->take(500)->all(),
+        ];
     }
 
     /** Soliq qarzdorligi: qarzdor fermerlar (eng kattasidan) va tumanlar kesimida */

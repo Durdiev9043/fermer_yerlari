@@ -19,7 +19,8 @@ class HisobotController extends Controller
         $gacha = $r->input('gacha') ?: today()->format('Y-m-d');
 
         $h = new Hisobot($r->user(), $tumanId);
-        $data = $h->hammasi($yil) + ['hosil' => $h->hosil($dan, $gacha)];
+        $holat = in_array($r->input('reja_holat'), ['bajargan', 'bajarmagan', 'kiritilmagan'], true) ? $r->input('reja_holat') : null;
+        $data = $h->hammasi($yil, $r->input('reja_ekin'), $holat) + ['hosil' => $h->hosil($dan, $gacha)];
 
         if ($r->expectsJson()) {
             return response()->json($data);

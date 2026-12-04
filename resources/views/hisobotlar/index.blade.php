@@ -32,6 +32,8 @@
 
     <form class="row g-2 mb-3 align-items-end d-print-none">
         <input type="hidden" name="bolim" id="bolim" value="{{ $bolim }}">
+        @if ($rejalar['ekin'])<input type="hidden" name="reja_ekin" value="{{ $rejalar['ekin'] }}">@endif
+        @if ($rejalar['holat'])<input type="hidden" name="reja_holat" value="{{ $rejalar['holat'] }}">@endif
         @if ($tumanlar->count() > 1)
             <div class="col-md-3"><label class="small text-muted">Tuman</label>
                 <select name="tuman_id" class="form-select"><option value="">Barcha tumanlar</option>
@@ -178,57 +180,97 @@
         </div>
 
         {{-- ===================== Rejalar ===================== --}}
-        <div class="tab-pane fade @if($bolim === 'rejalar') show active @endif" id="tab-rejalar" data-nomi="Reja bajarilishi {{ $rejalar['yil'] }}">
-            <h6>{{ $rejalar['yil'] }}-yil: ko'rsatkichlar bo'yicha</h6>
+        <div class="tab-pane fade @if($bolim === 'rejalar') show active @endif" id="tab-rejalar"
+             data-nomi="Reja bajarilishi {{ $rejalar['yil'] }}{{ $rejalar['ekin'] ? ' ' . $rejalar['ekin'] : '' }}">
+            @php($rUrl = fn (array $p) => request()->fullUrlWithQuery($p + ['bolim' => 'rejalar']))
+            {{-- Ekin va holat filtri --}}
+            <div class="d-flex flex-wrap gap-1 mb-2 d-print-none">
+                <a href="{{ $rUrl(['reja_ekin' => null]) }}" class="btn btn-sm {{ $rejalar['ekin'] ? 'btn-outline-secondary' : 'btn-success' }}">Barcha ekinlar</a>
+                @foreach ($rejalar['ekinlar'] as $e)
+                    <a href="{{ $rUrl(['reja_ekin' => $e]) }}" class="btn btn-sm {{ $rejalar['ekin'] === $e ? 'btn-success' : 'btn-outline-secondary' }}">{{ $e }}</a>
+                @endforeach
+            </div>
+            <div class="d-flex flex-wrap gap-1 mb-3 d-print-none">
+                @foreach ([null => 'Barcha fermerlar', 'bajarmagan' => 'Bajarmaganlar', 'bajargan' => 'Bajarganlar', 'kiritilmagan' => 'Bajarilishi kiritilmagan'] as $k => $v)
+                    <a href="{{ $rUrl(['reja_holat' => $k ?: null]) }}" class="btn btn-sm {{ ($rejalar['holat'] ?? null) == $k ? 'btn-primary' : 'btn-outline-primary' }}">{{ $v }}</a>
+                @endforeach
+            </div>
+
+            <h6>{{ $rejalar['yil'] }}-yil: {{ $rejalar['ekin'] ?? 'barcha ekinlar' }} bo'yicha umumiy</h6>
             <div class="table-responsive">
-            <table class="table table-sm table-hover">
-                <thead class="table-light"><tr><th>Ko'rsatkich</th><th class="text-end">Fermerlar</th><th class="text-end">Reja</th><th class="text-end">Bajarildi</th><th class="text-end">Foiz</th><th class="text-end">Bajarmaganlar</th></tr></thead>
+            <table class="table table-sm table-hover table-bordered">
+                <thead class="table-light"><tr><th>Ekin</th><th class="text-end">Fermerlar</th><th class="text-end">Reja</th><th class="text-end">Bajarildi</th><th class="text-end">Foiz</th>
+                    <th class="text-end">Bajargan</th><th class="text-end">Bajarmagan</th><th class="text-end">Kiritilmagan</th></tr></thead>
                 <tbody>
                 @forelse ($rejalar['korsatkichlar'] as $r)
-                    <tr><td>{{ $r['korsatkich'] }}</td><td class="text-end">{{ $r['fermerlar'] }}</td>
+                    <tr><td><a href="{{ $rUrl(['reja_ekin' => $r['korsatkich']]) }}">{{ $r['korsatkich'] }}</a></td><td class="text-end">{{ $r['fermerlar'] }}</td>
                         <td class="text-end">{{ $t($r['reja']) }} {{ $r['birlik'] }}</td><td class="text-end">{{ $t($r['bajarildi']) }} {{ $r['birlik'] }}</td>
                         <td class="text-end fw-bold {{ $foizRang($r['foiz']) }}">{{ $foiz($r['foiz']) }}</td>
-                        <td class="text-end">{{ $r['bajarmaganlar'] }}</td></tr>
+                        <td class="text-end text-success">{{ $r['bajarganlar'] }}</td><td class="text-end text-danger">{{ $r['bajarmaganlar'] }}</td>
+                        <td class="text-end text-muted">{{ $r['kiritilmagan'] }}</td></tr>
                 @empty
-                    <tr><td colspan="6" class="text-muted">Bu yil uchun rejalar kiritilmagan</td></tr>
+                    <tr><td colspan="8" class="text-muted">Rejalar kiritilmagan</td></tr>
                 @endforelse
                 </tbody>
-                @if (count($rejalar['korsatkichlar']))
+                @if (count($rejalar['korsatkichlar']) > 1)
                     <tfoot class="fw-bold table-light">
                         @foreach ($birlikJami($rejalar['korsatkichlar']) as $j)
                             @php($jf = $j['reja'] > 0 ? round($j['bajarildi'] * 100 / $j['reja'], 1) : null)
                             <tr><td>Jami ({{ $j['birlik'] }})</td><td></td>
                                 <td class="text-end">{{ $t($j['reja']) }} {{ $j['birlik'] }}</td><td class="text-end">{{ $t($j['bajarildi']) }} {{ $j['birlik'] }}</td>
-                                <td class="text-end {{ $foizRang($jf) }}">{{ $foiz($jf) }}</td><td class="text-end">{{ $j['bajarmaganlar'] }}</td></tr>
+                                <td class="text-end {{ $foizRang($jf) }}">{{ $foiz($jf) }}</td>
+                                <td class="text-end">{{ collect($rejalar['korsatkichlar'])->where('birlik', $j['birlik'])->sum('bajarganlar') }}</td>
+                                <td class="text-end">{{ $j['bajarmaganlar'] }}</td>
+                                <td class="text-end">{{ collect($rejalar['korsatkichlar'])->where('birlik', $j['birlik'])->sum('kiritilmagan') }}</td></tr>
                         @endforeach
                     </tfoot>
                 @endif
             </table>
             </div>
-            <h6>Fermerlar kesimida (eng past bajarilishdan)</h6>
-            <div class="table-responsive" style="max-height: 500px">
-            <table class="table table-sm table-hover mb-0">
-                <thead class="sticky-top bg-white"><tr><th>Fermer</th><th>Tuman</th><th>Ko'rsatkich</th><th class="text-end">Reja</th><th class="text-end">Bajarildi</th><th class="text-end">Foiz</th></tr></thead>
-                <tbody>
-                @foreach ($rejalar['fermerlar'] as $r)
-                    <tr><td><a href="{{ route('fermerlar.show', $r['fermer_id']) }}#rejalar">{{ $r['fermer'] }}</a></td><td class="small">{{ $r['tuman'] }}</td>
-                        <td>{{ $r['korsatkich'] }}</td><td class="text-end">{{ $t($r['reja']) }} {{ $r['birlik'] }}</td>
-                        <td class="text-end">{{ $r['bajarildi'] === null ? '—' : $t($r['bajarildi']) . ' ' . $r['birlik'] }}</td>
-                        <td class="text-end fw-bold {{ $foizRang($r['foiz']) }}">{{ $foiz($r['foiz']) }}</td></tr>
-                @endforeach
-                </tbody>
-                @if (count($rejalar['fermerlar']))
-                    <tfoot class="fw-bold table-light sticky-bottom">
-                        @foreach ($birlikJami($rejalar['fermerlar']) as $j)
-                            @php($jf = $j['reja'] > 0 ? round($j['bajarildi'] * 100 / $j['reja'], 1) : null)
-                            <tr><td colspan="3">Jami ({{ $j['soni'] }} ta reja, {{ $j['birlik'] }})</td>
-                                <td class="text-end">{{ $t($j['reja']) }} {{ $j['birlik'] }}</td><td class="text-end">{{ $t($j['bajarildi']) }} {{ $j['birlik'] }}</td>
-                                <td class="text-end {{ $foizRang($jf) }}">{{ $foiz($jf) }}</td></tr>
+
+            {{-- Har bir ekin uchun alohida jadval --}}
+            @foreach ($rejalar['guruhlar'] as $g)
+                <div class="border rounded p-2 mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-1">
+                        <h6 class="mb-0">{{ $g['korsatkich'] }} <span class="text-muted fw-normal">({{ $g['birlik'] }}) — {{ $g['fermerlar'] }} ta fermer</span></h6>
+                        <div class="small">
+                            <span class="text-success">bajargan {{ $g['bajarganlar'] }}</span> ·
+                            <span class="text-danger">bajarmagan {{ $g['bajarmaganlar'] }}</span> ·
+                            <span class="text-muted">kiritilmagan {{ $g['kiritilmagan'] }}</span>
+                        </div>
+                    </div>
+                    @if ($g['foiz'] !== null)
+                        <div class="progress mb-2" style="height: 8px" title="{{ $foiz($g['foiz']) }}">
+                            <div class="progress-bar {{ $g['foiz'] >= 100 ? 'bg-success' : ($g['foiz'] >= 80 ? 'bg-warning' : 'bg-danger') }}" style="width: {{ min(100, $g['foiz']) }}%"></div>
+                        </div>
+                    @endif
+                    <div class="table-responsive" style="max-height: 420px">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead class="sticky-top bg-white"><tr><th>Fermer</th><th>Tuman</th><th class="text-end">Reja, {{ $g['birlik'] }}</th><th class="text-end">Bajarildi</th><th class="text-end">Foiz</th><th class="text-end">Qoldi</th></tr></thead>
+                        <tbody>
+                        @foreach ($g['qatorlar'] as $r)
+                            <tr><td><a href="{{ route('fermerlar.show', $r['fermer_id']) }}#rejalar">{{ $r['fermer'] }}</a>
+                                    @if($r['avtomatik'])<span class="badge bg-light text-secondary border" title="Hosil / ekin maydonidan avtomatik">avto</span>@endif</td>
+                                <td class="small">{{ $r['tuman'] }}</td>
+                                <td class="text-end">{{ $t($r['reja']) }}</td>
+                                <td class="text-end">{{ $r['bajarildi'] === null ? '—' : $t($r['bajarildi']) }}</td>
+                                <td class="text-end fw-bold {{ $foizRang($r['foiz']) }}">{{ $foiz($r['foiz']) }}</td>
+                                <td class="text-end small">{{ $r['bajarildi'] !== null && $r['bajarildi'] < $r['reja'] ? $t($r['reja'] - $r['bajarildi']) : '' }}</td></tr>
                         @endforeach
-                    </tfoot>
-                @endif
-            </table>
-            </div>
+                        </tbody>
+                        <tfoot class="fw-bold table-light sticky-bottom">
+                            <tr><td colspan="2">Jami ({{ count($g['qatorlar']) }} ta reja)</td>
+                                <td class="text-end">{{ $t($g['reja']) }}</td><td class="text-end">{{ $t($g['bajarildi']) }}</td>
+                                <td class="text-end {{ $foizRang($g['foiz']) }}">{{ $foiz($g['foiz']) }}</td>
+                                <td class="text-end">{{ $t(collect($g['qatorlar'])->sum(fn ($r) => $r['bajarildi'] !== null && $r['bajarildi'] < $r['reja'] ? $r['reja'] - $r['bajarildi'] : 0)) }}</td></tr>
+                        </tfoot>
+                    </table>
+                    </div>
+                </div>
+            @endforeach
+            @if (empty($rejalar['guruhlar']) && count($rejalar['korsatkichlar']))
+                <p class="text-muted">Tanlangan holat bo'yicha fermer topilmadi.</p>
+            @endif
         </div>
 
         {{-- ===================== Qarzdorlik ===================== --}}
