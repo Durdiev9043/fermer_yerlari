@@ -22,6 +22,7 @@
 |   yonalishlar      – fermer yo'nalishlari ro'yxatini boshqarish (faqat super admin)
 |   toifa.belgilash  – fermerga toifa belgilash (tuman rahbari va tuman operatori)
 |   punktlar         – o'z tumani hosil qabul punktlari ro'yxatini yuritish (tuman operatori; super admin — hammasi)
+|   ekin_turlari     – ekin turlari va sinflari ma'lumotnomasi (faqat super admin)
 |   hosil            – hosil topshirish va punktdan olingan qarzni kiritish
 |                      (punkt xodimi — faqat o'z punkti bo'yicha)
 |

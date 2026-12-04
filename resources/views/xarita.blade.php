@@ -86,8 +86,7 @@
             <div class="row g-2 mb-2">
                 <div class="col">
                     <label class="form-label small mb-0">Ekin turi</label>
-                    <input name="ekin_turi" list="ekinlar" class="form-control form-control-sm">
-                    @include('maydonlar._ekinlar')
+                    @include('maydonlar._ekin_select', ['nom' => 'ekin_turi', 'qiymat' => null, 'klass' => 'form-select form-select-sm'])
                 </div>
                 <div class="col">
                     <label class="form-label small mb-0">Hujjat bo'yicha, ga</label>

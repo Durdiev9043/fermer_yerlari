@@ -95,6 +95,14 @@
                         <tr><td colspan="6" class="text-muted">Tumanlar kiritilmagan</td></tr>
                     @endforelse
                     </tbody>
+                    @if ($tumanlar->count() > 1)
+                        <tfoot class="fw-bold table-light"><tr><td>Jami</td>
+                            <td class="text-end">{{ $tumanlar->sum('fermerlar_count') }}</td>
+                            <td class="text-end">{{ $tumanlar->sum('maydonlar_count') }}</td>
+                            <td class="text-end">{{ $tumanlar->sum('chizilgan_count') }}</td>
+                            <td class="text-end">{{ $ga($tumanlar->sum('maydonlar_sum_hujjat_maydon_ga')) }}</td>
+                            <td class="text-end">{{ $ga($tumanlar->sum('maydonlar_sum_maydon_ga')) }}</td></tr></tfoot>
+                    @endif
                 </table>
                 </div>
             </div></div>
@@ -133,7 +141,7 @@
             @endif
 
             <div class="card shadow-sm mb-4"><div class="card-body">
-                <h5>Ekin turlari</h5>
+                <h5 class="d-flex justify-content-between">Ekin turlari <a href="{{ route('hisobotlar', ['bolim' => 'ekinlar']) }}" class="small fw-normal">Batafsil hisobot →</a></h5>
                 <table class="table table-sm mb-0">
                     <thead><tr><th>Ekin</th><th class="text-end">Konturlar</th><th class="text-end">Maydon, ga</th></tr></thead>
                     <tbody>
@@ -143,6 +151,10 @@
                         <tr><td colspan="3" class="text-muted">Ma'lumot yo'q</td></tr>
                     @endforelse
                     </tbody>
+                    @if (count($ekinlar))
+                        <tfoot class="fw-bold table-light"><tr><td>Jami</td>
+                            <td class="text-end">{{ collect($ekinlar)->sum('soni') }}</td><td class="text-end">{{ $ga(collect($ekinlar)->sum('ga')) }}</td></tr></tfoot>
+                    @endif
                 </table>
             </div></div>
 

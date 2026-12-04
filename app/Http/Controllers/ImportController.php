@@ -67,6 +67,16 @@ class ImportController extends Controller
                 }
             }
 
+            if (isset($data['ekin_turi'])) {
+                $nomlar = array_filter(array_map('trim', explode(',', $data['ekin_turi'])));
+                $yoq = array_filter($nomlar, fn ($n) => ! \App\Models\EkinTuri::top($n, false));
+                if ($yoq) {
+                    $xatolar[] = "{$n}-qator ({$kontur}): ekin turlari ro'yxatida yo'q — " . implode(', ', $yoq);
+                    continue;
+                }
+                $data['ekin_turi'] = implode(', ', array_map(fn ($n) => \App\Support\Ekin::rasmiy($n), $nomlar));
+            }
+
             $stir = preg_replace('/\D/', '', $q['stir'] ?? '');
             if ($stir !== '') {
                 if (! isset($fermerlar[$stir])) {

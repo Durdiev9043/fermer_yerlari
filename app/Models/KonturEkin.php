@@ -14,7 +14,7 @@ class KonturEkin extends Model
     protected $table = 'kontur_ekinlari';
 
     protected $fillable = [
-        'yer_maydoni_id', 'tuman_id', 'fermer_id', 'yil', 'ekin', 'navi', 'maydon_ga', 'ekilgan_sana', 'izoh', 'user_id',
+        'yer_maydoni_id', 'tuman_id', 'fermer_id', 'yil', 'ekin_turi_id', 'ekin', 'navi', 'maydon_ga', 'ekilgan_sana', 'izoh', 'user_id',
     ];
 
     protected $casts = [

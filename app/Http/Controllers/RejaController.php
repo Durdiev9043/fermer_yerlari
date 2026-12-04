@@ -21,7 +21,7 @@ class RejaController extends Controller
 
         $d = $r->validate([
             'yil'        => 'required|integer|min:2000|max:2100',
-            'korsatkich' => 'required|string|max:100',
+            'korsatkich' => ['required', 'string', 'max:100', \App\Support\Ekin::qoida(false)],
             'birlik'     => 'required|string|max:20',
             'reja'       => 'required|numeric|min:0',
             'bajarildi'  => 'nullable|numeric|min:0',
@@ -33,11 +33,11 @@ class RejaController extends Controller
         $reja = FermerReja::firstOrNew([
             'fermer_id'  => $fermer->id,
             'yil'        => $d['yil'],
-            'korsatkich' => trim($d['korsatkich']),
+            'korsatkich' => \App\Support\Ekin::rasmiy($d['korsatkich']),
         ]);
         $yangi = ! $reja->exists;
         $eski = $reja->getOriginal();
-        $reja->fill($d + ['korsatkich' => trim($d['korsatkich'])]);
+        $reja->fill(['korsatkich' => \App\Support\Ekin::rasmiy($d['korsatkich'])] + $d);
         if (array_key_exists('bajarildi', $d) && $r->filled('bajarildi')) {
             $reja->hosildan = false;
         }

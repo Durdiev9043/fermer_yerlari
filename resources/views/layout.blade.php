@@ -50,6 +50,9 @@
                 @can('punktlar')
                     <a class="nav-link @if(request()->routeIs('punktlar.*')) active @endif" href="{{ route('punktlar.index') }}">Punktlar</a>
                 @endcan
+                @can('ekin_turlari')
+                    <a class="nav-link @if(request()->routeIs('ekin_turlari.*')) active @endif" href="{{ route('ekin_turlari.index') }}">Ekin turlari</a>
+                @endcan
                 @can('yonalishlar')
                     <a class="nav-link @if(request()->routeIs('yonalishlar.*')) active @endif" href="{{ route('yonalishlar.index') }}">Yo'nalishlar</a>
                 @endcan

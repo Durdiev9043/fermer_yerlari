@@ -93,6 +93,18 @@
                 <tr><td colspan="11" class="text-center text-muted py-4">Fermerlar topilmadi</td></tr>
             @endforelse
             </tbody>
+            @if ($fermerlar->isNotEmpty())
+                <tfoot class="fw-bold table-light">
+                    <tr>
+                        <td colspan="5">Jami{{ $fermerlar->hasPages() ? ' (shu sahifada ' . $fermerlar->count() . ' ta, hammasi ' . $fermerlar->total() . ' ta)' : ' (' . $fermerlar->count() . ' ta fermer)' }}</td>
+                        <td class="text-end">{{ $fermerlar->sum('maydonlar_count') }}</td>
+                        <td class="text-end">{{ number_format((float) $fermerlar->sum('maydonlar_sum_hujjat_maydon_ga'), 2, '.', ' ') }}</td>
+                        <td class="text-end">{{ number_format((float) $fermerlar->sum('maydonlar_sum_maydon_ga'), 2, '.', ' ') }}</td>
+                        <td class="text-end text-danger">{{ number_format((float) $fermerlar->sum(fn ($f) => $f->qarzdormi() ? $f->soliq_qarzi : 0), 0, '.', ' ') }}</td>
+                        <td class="text-center">{{ $fermerlar->sum('faol_topshiriq_count') ?: '' }}</td><td></td>
+                    </tr>
+                </tfoot>
+            @endif
         </table>
     </div></div>
 

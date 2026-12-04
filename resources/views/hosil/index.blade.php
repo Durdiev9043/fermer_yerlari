@@ -7,7 +7,7 @@
 <div class="container-fluid py-4 px-lg-4">
     <h4 class="mb-3">Kunlik hosil topshirish</h4>
 
-    @can('fermer.tahrir')
+    @can('hosil')
         <div class="card shadow-sm mb-3"><div class="card-body">
             <h6>Hosil topshirildi</h6>
             @include('hosil._forma')
@@ -34,7 +34,10 @@
             <select name="fermer_id" class="form-select"><option value="">Barchasi</option>
                 @foreach ($fermerlar as $f)<option value="{{ $f->id }}" @selected(request('fermer_id') == $f->id)>{{ $f->nomi }}</option>@endforeach
             </select></div>
-        <div class="col-6 col-md-1"><label class="small text-muted">Ekin</label><input name="ekin" list="hosil-ekinlar" value="{{ request('ekin') }}" class="form-control"></div>
+        <div class="col-6 col-md-1"><label class="small text-muted">Ekin</label>
+            <select name="ekin" class="form-select"><option value="">Hammasi</option>
+                @foreach ($ekinlar as $e)<option value="{{ $e->nomi }}" @selected(request('ekin') === $e->nomi)>{{ $e->nomi }}</option>@endforeach
+            </select></div>
         <div class="col-6 col-md-1"><label class="small text-muted">Turi</label>
             <select name="turi" class="form-select"><option value="">Hammasi</option>
                 @foreach (\App\Models\HosilTopshirish::TURLAR as $k => $v)<option value="{{ $k }}" @selected(request('turi') === $k)>{{ $v }}</option>@endforeach
@@ -81,25 +84,48 @@
                         <tr><td colspan="5" class="text-muted">Ma'lumot yo'q</td></tr>
                     @endforelse
                     </tbody>
+                    @if ($kunlik->isNotEmpty())
+                        <tfoot class="fw-bold table-light"><tr><td colspan="2">Jami</td>
+                            <td class="text-end">{{ $t($kunlik->sum('miqdor')) }}</td><td class="text-end">{{ $t($kunlik->sum('qarz_uzish')) }}</td><td></td></tr></tfoot>
+                    @endif
                 </table>
             </div></div>
+
+            @if ($sinflar->whereNotNull('sinf')->isNotEmpty())
+                <div class="card shadow-sm mt-3"><div class="card-body">
+                    <h6>Sinflar kesimida</h6>
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Ekin</th><th>Sinf</th><th class="text-end">Jami, t</th><th class="text-end">Pullik</th><th class="text-end">Qarz uzish</th><th class="text-end">Summa</th></tr></thead>
+                        <tbody>
+                        @foreach ($sinflar as $sf)
+                            <tr><td>{{ $sf->ekin }}</td><td>{{ $sf->sinf ?? '—' }}</td><td class="text-end fw-semibold">{{ $t($sf->miqdor) }}</td>
+                                <td class="text-end">{{ $t($sf->pullik) }}</td><td class="text-end">{{ $t($sf->qarz_uzish) }}</td>
+                                <td class="text-end">{{ number_format((float) $sf->summa, 0, '.', ' ') }}</td></tr>
+                        @endforeach
+                        </tbody>
+                        <tfoot class="fw-bold table-light"><tr><td colspan="2">Jami</td>
+                            <td class="text-end">{{ $t($sinflar->sum('miqdor')) }}</td><td class="text-end">{{ $t($sinflar->sum('pullik')) }}</td>
+                            <td class="text-end">{{ $t($sinflar->sum('qarz_uzish')) }}</td><td class="text-end">{{ number_format((float) $sinflar->sum('summa'), 0, '.', ' ') }}</td></tr></tfoot>
+                    </table>
+                </div></div>
+            @endif
         </div>
         <div class="col-xl-8">
             <div class="card shadow-sm"><div class="table-responsive">
                 <table class="table table-sm table-hover align-middle mb-0">
-                    <thead class="table-light"><tr><th>Sana</th><th>Fermer</th><th>Punkt</th><th>Ekin</th><th class="text-end">Miqdor, t</th><th class="text-end">Summa, so'm</th><th>Turi</th><th></th></tr></thead>
+                    <thead class="table-light"><tr><th>Sana</th><th>Fermer</th><th>Punkt</th><th>Ekin, sinf</th><th class="text-end">Miqdor, t</th><th class="text-end">Summa, so'm</th><th>Turi</th><th></th></tr></thead>
                     <tbody>
                     @forelse ($royxat as $h)
                         <tr>
                             <td class="text-nowrap">{{ $h->sana->format('d.m.Y') }}</td>
                             <td><a href="{{ route('fermerlar.show', $h->fermer_id) }}#hosil">{{ $h->fermer?->nomi }}</a></td>
                             <td class="small">{{ $h->punkt?->nomi }}</td>
-                            <td>{{ $h->ekin }}</td>
+                            <td>{{ $h->ekin }}@if($h->sinf) <span class="small text-muted">· {{ $h->sinf }}</span>@endif</td>
                             <td class="text-end">{{ $t($h->miqdor) }}</td>
                             <td class="text-end">{{ $h->summa !== null ? number_format($h->summa, 0, '.', ' ') : '—' }}</td>
                             <td><span class="badge {{ $h->turi === 'qarz_uzish' ? 'bg-warning text-dark' : 'bg-success' }}">{{ $h->turiNomi() }}</span></td>
                             <td class="text-end">
-                                @can('fermer.tahrir')
+                                @can('hosil')
                                     <form method="POST" action="{{ route('hosil.destroy', $h) }}" onsubmit="return confirm('Yozuvni o\'chirasizmi?')">
                                         @csrf @method('DELETE')
                                         <button class="btn btn-sm btn-outline-danger" title="O'chirish">×</button>
@@ -111,6 +137,16 @@
                         <tr><td colspan="8" class="text-center text-muted py-4">Bu davrda hosil topshirilmagan</td></tr>
                     @endforelse
                     </tbody>
+                    @if ($royxat->isNotEmpty())
+                        <tfoot class="fw-bold table-light">
+                            @if ($royxat->hasPages())
+                                <tr><td colspan="4">Shu sahifada</td><td class="text-end">{{ $t($royxat->sum('miqdor')) }}</td>
+                                    <td class="text-end">{{ number_format($royxat->sum('summa'), 0, '.', ' ') }}</td><td colspan="2"></td></tr>
+                            @endif
+                            <tr><td colspan="4">Jami ({{ $jami->soni }} ta yozuv)</td><td class="text-end">{{ $t($jami->miqdor) }}</td>
+                                <td class="text-end">{{ number_format((float) $jami->summa, 0, '.', ' ') }}</td><td colspan="2"></td></tr>
+                        </tfoot>
+                    @endif
                 </table>
             </div></div>
             <div class="mt-2">{{ $royxat->links() }}</div>

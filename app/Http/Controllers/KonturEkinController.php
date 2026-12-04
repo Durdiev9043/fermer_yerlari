@@ -22,13 +22,19 @@ class KonturEkinController extends Controller
 
         $d = $r->validate([
             'yil'          => 'required|integer|min:2000|max:' . (now()->year + 1),
-            'ekin'         => 'required|string|max:100',
+            'ekin_turi_id' => 'nullable|integer',
+            'ekin'         => ['required_without:ekin_turi_id', 'nullable', 'string', 'max:100'],
             'navi'         => 'nullable|string|max:100',
             'maydon_ga'    => 'nullable|numeric|gt:0|max:100000',
             'ekilgan_sana' => 'nullable|date',
             'izoh'         => 'nullable|string|max:255',
         ], [], ['yil' => 'Yil', 'ekin' => 'Ekin', 'maydon_ga' => 'Maydon', 'navi' => 'Navi']);
-        $d['ekin'] = trim($d['ekin']);
+        $tur = \App\Models\EkinTuri::top($d['ekin_turi_id'] ?? $d['ekin'] ?? null);
+        if (! $tur) {
+            throw ValidationException::withMessages(['ekin' => "Ekin turlari ro'yxatidan tanlang."]);
+        }
+        $d['ekin_turi_id'] = $tur->id;
+        $d['ekin'] = $tur->nomi;
 
         // Konturdan katta maydon kiritilmasin (5% xatolik bilan)
         $konturGa = $maydon->maydon_ga ?: $maydon->hujjat_maydon_ga;

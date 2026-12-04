@@ -12,7 +12,7 @@ class HosilTopshirish extends Model
     use TumanBoyicha;
 
     protected $table = 'hosil_topshirish';
-    protected $fillable = ['fermer_id', 'punkt_id', 'tuman_id', 'sana', 'ekin', 'miqdor', 'narx', 'summa', 'turi', 'izoh', 'user_id'];
+    protected $fillable = ['fermer_id', 'punkt_id', 'tuman_id', 'sana', 'ekin_turi_id', 'ekin', 'sinf', 'miqdor', 'narx', 'summa', 'turi', 'izoh', 'user_id'];
     protected $casts = ['sana' => 'date', 'miqdor' => 'float', 'narx' => 'float', 'summa' => 'float'];
 
     public const TURLAR = [
@@ -42,7 +42,7 @@ class HosilTopshirish extends Model
 
     public function jurnalNomi(): string
     {
-        return "{$this->ekin}: {$this->miqdor} t ({$this->turiNomi()})";
+        return "{$this->ekin}" . ($this->sinf ? " ({$this->sinf})" : '') . ": {$this->miqdor} t ({$this->turiNomi()})";
     }
 
     public function toApi(): array
@@ -53,6 +53,7 @@ class HosilTopshirish extends Model
             'punkt'     => $this->punkt?->nomi,
             'punkt_id'  => $this->punkt_id,
             'ekin'      => $this->ekin,
+            'sinf'      => $this->sinf,
             'miqdor'    => $this->miqdor,
             'narx'      => $this->narx,
             'summa'     => $this->summa,

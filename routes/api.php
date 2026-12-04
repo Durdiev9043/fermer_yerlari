@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\MobilController;
 use App\Http\Controllers\HisobotController;
+use App\Http\Controllers\EkinTuriController;
 use App\Http\Controllers\HosilController;
 use App\Http\Controllers\KonturEkinController;
 use App\Http\Controllers\PunktController;
@@ -38,6 +39,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/nuqta', [MobilController::class, 'nuqta']);
             Route::get('/fermerlar/{fermer}', [MobilController::class, 'fermer'])->whereNumber('fermer');
             Route::get('/topshiriqlar', [TopshiriqController::class, 'index']); // ?holat=faol|muddati_otgan|bajarilgan|hammasi
+            Route::get('/ekin-turlari', [EkinTuriController::class, 'index']);
             Route::get('/punktlar', [PunktController::class, 'index']);         // ?tuman_id=
             Route::get('/hosil', [HosilController::class, 'index']);            // ?dan=&gacha=&fermer_id=&punkt_id=
             Route::get('/hisobot', HisobotController::class);                   // ?tuman_id=&yil=&dan=&gacha=

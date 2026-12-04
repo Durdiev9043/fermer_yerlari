@@ -12,50 +12,100 @@ use App\Support\Ekin;
 class HosilXizmati
 {
     /**
-     * Fermerning punktlar bo'yicha qarzi: berilgan qarz, qarz uzish uchun topshirilgan hosil summasi, qoldiq.
-     * $punktId berilsa — faqat shu punkt.
+     * Fermerning punktlar bo'yicha qarzi:
+     *  - pulda: qarz (berilgan summa), uzildi (qarz uzish uchun topshirilgan hosil summasi), qoldiq;
+     *  - hosil hisobida (qarz tonnada yozilgan bo'lsa): qarz_t, uzildi_t, qoldiq_t va sinflar bo'yicha bo'linishi.
+     * @return array<int, array>
      */
     public static function punktQarzlari(int $fermerId, ?int $punktId = null): array
     {
-        $qarzlar = PunktQarzi::where('fermer_id', $fermerId)
+        $qarzlar = DB::table('punkt_qarzlari')->where('fermer_id', $fermerId)
             ->when($punktId, fn ($q) => $q->where('punkt_id', $punktId))
-            ->groupBy('punkt_id')->selectRaw('punkt_id, SUM(summa) AS qarz')->pluck('qarz', 'punkt_id');
+            ->groupBy('punkt_id', 'ekin', 'sinf')
+            ->selectRaw('punkt_id, ekin, sinf, SUM(summa) AS summa, SUM(COALESCE(miqdor, 0)) AS miqdor')->get();
 
-        $uzildi = HosilTopshirish::where('fermer_id', $fermerId)->where('turi', 'qarz_uzish')
+        $uzishlar = DB::table('hosil_topshirish')->where('fermer_id', $fermerId)->where('turi', 'qarz_uzish')
             ->when($punktId, fn ($q) => $q->where('punkt_id', $punktId))
-            ->groupBy('punkt_id')->selectRaw('punkt_id, SUM(COALESCE(summa, 0)) AS uzildi')->pluck('uzildi', 'punkt_id');
+            ->groupBy('punkt_id', 'ekin', 'sinf')
+            ->selectRaw('punkt_id, ekin, sinf, SUM(COALESCE(summa, 0)) AS summa, SUM(miqdor) AS miqdor')->get();
 
-        $punktIdlar = $qarzlar->keys()->merge($uzildi->keys())->unique();
+        $punktIdlar = $qarzlar->pluck('punkt_id')->merge($uzishlar->pluck('punkt_id'))->unique();
         $nomlar = DB::table('qabul_punktlari')->whereIn('id', $punktIdlar)->pluck('nomi', 'id');
 
-        return $punktIdlar->map(fn ($id) => [
-            'punkt_id' => (int) $id,
-            'punkt'    => $nomlar[$id] ?? '—',
-            'qarz'     => round((float) ($qarzlar[$id] ?? 0), 2),
-            'uzildi'   => round((float) ($uzildi[$id] ?? 0), 2),
-            'qoldiq'   => round((float) ($qarzlar[$id] ?? 0) - (float) ($uzildi[$id] ?? 0), 2),
-        ])->sortByDesc('qoldiq')->values()->all();
+        return $punktIdlar->map(function ($id) use ($qarzlar, $uzishlar, $nomlar) {
+            $q = $qarzlar->where('punkt_id', $id);
+            $u = $uzishlar->where('punkt_id', $id);
+            $qarzT = (float) $q->sum('miqdor');
+            $uzildiT = (float) $u->sum('miqdor');
+
+            // Sinflar kesimi — faqat hosil hisobida yozilgan qarz bo'lsa
+            $sinflar = [];
+            if ($qarzT > 0) {
+                $kalit = fn ($r) => Ekin::kalit($r->ekin) . '|' . mb_strtolower((string) $r->sinf);
+                foreach ($q->where('miqdor', '>', 0) as $r) {
+                    $sinflar[$kalit($r)] = ['ekin' => $r->ekin, 'sinf' => $r->sinf, 'qarz_t' => (float) $r->miqdor, 'uzildi_t' => 0.0];
+                }
+                foreach ($u as $r) {
+                    $k = $kalit($r);
+                    $sinflar[$k] ??= ['ekin' => $r->ekin, 'sinf' => $r->sinf, 'qarz_t' => 0.0, 'uzildi_t' => 0.0];
+                    $sinflar[$k]['uzildi_t'] += (float) $r->miqdor;
+                }
+                $sinflar = array_values(array_map(fn ($x) => $x + ['qoldiq_t' => round($x['qarz_t'] - $x['uzildi_t'], 3)], $sinflar));
+            }
+
+            return [
+                'punkt_id' => (int) $id,
+                'punkt'    => $nomlar[$id] ?? '—',
+                'ekin'     => $q->pluck('ekin')->filter()->unique()->implode(', ') ?: null,
+                'qarz'     => round((float) $q->sum('summa'), 2),
+                'uzildi'   => round((float) $u->sum('summa'), 2),
+                'qoldiq'   => round((float) $q->sum('summa') - (float) $u->sum('summa'), 2),
+                'qarz_t'   => round($qarzT, 3),
+                'uzildi_t' => round($uzildiT, 3),
+                'qoldiq_t' => $qarzT > 0 ? round($qarzT - $uzildiT, 3) : 0.0,
+                'sinflar'  => $sinflar,
+            ];
+        })->sortByDesc('qoldiq')->values()->all();
+    }
+
+    /** Qarz berilgandagi o'rtacha narx (shu punkt, ekin va sinf bo'yicha) — qarz uzishda narx kiritilmasa ishlatiladi */
+    public static function qarzNarxi(int $fermerId, int $punktId, int $ekinTuriId, ?string $sinf): ?float
+    {
+        $r = DB::table('punkt_qarzlari')->where('fermer_id', $fermerId)->where('punkt_id', $punktId)
+            ->where('ekin_turi_id', $ekinTuriId)->where('miqdor', '>', 0)
+            ->when($sinf !== null, fn ($q) => $q->where('sinf', $sinf))
+            ->selectRaw('SUM(summa) AS s, SUM(miqdor) AS m')->first();
+
+        return $r && $r->m > 0 ? round($r->s / $r->m, 2) : null;
     }
 
     /** Fermerning shu yildagi topshirgan hosili ekinlar bo'yicha: jami, pullik, qarz uzish */
     public static function yillikJami(int $fermerId, int $yil): array
     {
-        return HosilTopshirish::where('fermer_id', $fermerId)->whereYear('sana', $yil)->toBase()
-            ->selectRaw("ekin,
+        $qatorlar = HosilTopshirish::where('fermer_id', $fermerId)->whereYear('sana', $yil)->toBase()
+            ->selectRaw("ekin, sinf,
                          SUM(miqdor) AS jami,
                          SUM(CASE WHEN turi = 'pullik' THEN miqdor ELSE 0 END) AS pullik,
                          SUM(CASE WHEN turi = 'qarz_uzish' THEN miqdor ELSE 0 END) AS qarz_uzish,
                          COALESCE(SUM(summa), 0) AS summa,
                          COUNT(*) AS marta")
-            ->groupBy('ekin')->orderByDesc('jami')->get()
-            ->map(fn ($r) => [
-                'ekin'       => $r->ekin,
+            ->groupBy('ekin', 'sinf')->get();
+
+        return $qatorlar->groupBy('ekin')->map(fn ($g, $ekin) => [
+            'ekin'       => $ekin,
+            'jami'       => round((float) $g->sum('jami'), 3),
+            'pullik'     => round((float) $g->sum('pullik'), 3),
+            'qarz_uzish' => round((float) $g->sum('qarz_uzish'), 3),
+            'summa'      => round((float) $g->sum('summa'), 2),
+            'marta'      => (int) $g->sum('marta'),
+            'sinflar'    => $g->whereNotNull('sinf')->sortBy('sinf')->map(fn ($r) => [
+                'sinf'       => $r->sinf,
                 'jami'       => round((float) $r->jami, 3),
                 'pullik'     => round((float) $r->pullik, 3),
                 'qarz_uzish' => round((float) $r->qarz_uzish, 3),
                 'summa'      => round((float) $r->summa, 2),
-                'marta'      => (int) $r->marta,
-            ])->values()->all();
+            ])->values()->all(),
+        ])->sortByDesc('jami')->values()->all();
     }
 
     /**

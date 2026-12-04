@@ -26,7 +26,8 @@ class KonturEkinXizmati
     public static function ekinTuridan(YerMaydoni $m): void
     {
         $yil = (int) now()->year;
-        $yangi = collect(explode(',', (string) $m->ekin_turi))->map(fn ($e) => trim($e))->filter()->unique(fn ($e) => Ekin::kalit($e));
+        $yangi = collect(explode(',', (string) $m->ekin_turi))->map(fn ($e) => trim($e))->filter()
+            ->map(fn ($e) => Ekin::rasmiy($e))->unique(fn ($e) => Ekin::kalit($e));
         $mavjud = KonturEkin::where('yer_maydoni_id', $m->id)->where('yil', $yil)->get();
 
         foreach ($mavjud as $e) {
@@ -42,6 +43,7 @@ class KonturEkinXizmati
                     'fermer_id'      => $m->fermer_id,
                     'yil'            => $yil,
                     'ekin'           => $n,
+                    'ekin_turi_id'   => \App\Models\EkinTuri::top($n, false)?->id,
                     'user_id'        => auth()->id(),
                 ]);
             }

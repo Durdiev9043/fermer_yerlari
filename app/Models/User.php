@@ -17,7 +17,7 @@ class User extends Authenticatable
     /** Tizimdagi barcha ruxsat nomlari (config/ruxsatlar.php bilan mos) */
     public const RUXSATLAR = [
         'korish', 'fermer.tahrir', 'maydon.tahrir', 'ochirish',
-        'import', 'foydalanuvchilar', 'jurnal', 'tumanlar', 'toifalar', 'yonalishlar', 'toifa.belgilash', 'punktlar', 'hosil',
+        'import', 'foydalanuvchilar', 'jurnal', 'tumanlar', 'toifalar', 'yonalishlar', 'toifa.belgilash', 'punktlar', 'hosil', 'ekin_turlari',
     ];
 
     protected $fillable = [

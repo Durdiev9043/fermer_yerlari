@@ -105,6 +105,16 @@
                 <tr><td colspan="10" class="text-center text-muted py-4">Konturlar topilmadi</td></tr>
             @endforelse
             </tbody>
+            @if ($maydonlar->isNotEmpty())
+                <tfoot class="fw-bold table-light">
+                    <tr>
+                        <td colspan="5">Jami{{ $maydonlar->hasPages() ? ' (shu sahifada ' . $maydonlar->count() . ' ta, hammasi ' . $maydonlar->total() . ' ta)' : ' (' . $maydonlar->count() . ' ta kontur)' }}</td>
+                        <td class="text-end">{{ $ga($maydonlar->sum('hujjat_maydon_ga')) }}</td>
+                        <td class="text-end">{{ $ga($maydonlar->sum('maydon_ga')) }}</td>
+                        <td colspan="3"></td>
+                    </tr>
+                </tfoot>
+            @endif
         </table>
     </div></div>
 

@@ -29,24 +29,11 @@
             <label class="small text-muted">Sana *</label>
             <input type="date" name="sana" value="{{ old('sana', today()->format('Y-m-d')) }}" max="{{ today()->format('Y-m-d') }}" class="form-control form-control-sm" required>
         </div>
-        <div class="col-6 col-md-{{ isset($fermer) ? 3 : 3 }}">
+        <div class="col-6 col-md-3">
             <label class="small text-muted">Ekin *</label>
-            <input name="ekin" list="hosil-ekinlar" value="{{ old('ekin', 'Paxta') }}" class="form-control form-control-sm" required>
-            <datalist id="hosil-ekinlar">@foreach (\App\Support\Ekin::ROYXAT as $e)<option value="{{ $e }}"></option>@endforeach</datalist>
+            @include('hosil._ekin_tanlash', ['tanlangan' => old('ekin_turi_id', \App\Models\EkinTuri::royxat()->first()?->id)])
         </div>
-        <div class="col-4 col-md-2">
-            <label class="small text-muted">Miqdor, tonna *</label>
-            <input name="miqdor" inputmode="decimal" value="{{ old('miqdor') }}" class="form-control form-control-sm" placeholder="3,25" required>
-        </div>
-        <div class="col-4 col-md-2">
-            <label class="small text-muted">Narx, so'm/t</label>
-            <input name="narx" inputmode="decimal" value="{{ old('narx') }}" class="form-control form-control-sm">
-        </div>
-        <div class="col-4 col-md-2">
-            <label class="small text-muted">Summa, so'm</label>
-            <input name="summa" inputmode="decimal" value="{{ old('summa') }}" class="form-control form-control-sm" placeholder="avtomatik">
-        </div>
-        <div class="col-md-3">
+        <div class="col-md-{{ isset($fermer) ? 5 : 4 }}">
             <label class="small text-muted d-block">Turi *</label>
             <div class="btn-group btn-group-sm w-100" role="group">
                 <input type="radio" class="btn-check" name="turi" value="pullik" id="{{ $formaId }}-p" @checked(old('turi', 'pullik') === 'pullik')>
@@ -55,7 +42,10 @@
                 <label class="btn btn-outline-warning" for="{{ $formaId }}-q">Qarz uzish uchun</label>
             </div>
         </div>
-        <div class="col-md-{{ isset($fermer) ? 9 : 5 }}">
+        <div class="col-12">
+            @include('hosil._qatorlar', ['rejim' => 'hosil'])
+        </div>
+        <div class="col-md-{{ isset($fermer) ? 9 : 7 }}">
             <label class="small text-muted">Izoh</label>
             <input name="izoh" value="{{ old('izoh') }}" class="form-control form-control-sm" placeholder="masalan: kvitansiya raqami">
         </div>
@@ -64,7 +54,7 @@
             <button class="btn btn-sm btn-success">Yozish</button>
         </div>
     </div>
-    @if ($errors->hasAny(['punkt_id', 'sana', 'ekin', 'miqdor', 'narx', 'summa', 'turi']))
+    @if ($errors->hasAny(['punkt_id', 'sana', 'ekin', 'ekin_turi_id', 'qatorlar', 'miqdor', 'narx', 'summa', 'turi']))
         <div class="text-danger small mt-1">{{ $errors->first() }}</div>
     @endif
 </form>

@@ -43,6 +43,7 @@ class Amal extends Model
         'PunktQarzi'      => 'Punkt qarzi',
         'HosilTopshirish' => 'Hosil topshirish',
         'KonturEkin'      => 'Kontur ekini',
+        'EkinTuri'        => 'Ekin turi',
     ];
 
     public function user(): BelongsTo

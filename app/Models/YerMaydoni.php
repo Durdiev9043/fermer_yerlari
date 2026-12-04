@@ -127,7 +127,7 @@ class YerMaydoni extends Model
             ],
             'massiv'           => 'nullable|string|max:255',
             'fermer_id'        => ['nullable', Rule::exists('fermerlar', 'id')->where('tuman_id', $tumanId)],
-            'ekin_turi'        => 'nullable|string|max:50',
+            'ekin_turi'        => ['nullable', 'string', 'max:100', \App\Support\Ekin::qoida()],
             'hujjat_maydon_ga' => 'nullable|numeric|min:0|max:100000',
             'ijara_boshi'      => 'nullable|date',
             'ijara_oxiri'      => 'nullable|date|after_or_equal:ijara_boshi',

@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FermerController;
 use App\Http\Controllers\FoydalanuvchiController;
 use App\Http\Controllers\HisobotController;
+use App\Http\Controllers\EkinTuriController;
 use App\Http\Controllers\HosilController;
 use App\Http\Controllers\PunktController;
 use App\Http\Controllers\ImportController;
@@ -136,6 +137,14 @@ Route::middleware(['auth', FaolFoydalanuvchi::class])->group(function () {
     });
 
     // ---------- Fermer yo'nalishlari (super admin) ----------
+    // ---------- Ekin turlari va sinflari (super admin) ----------
+    Route::middleware('can:ekin_turlari')->group(function () {
+        Route::get('/ekin-turlari', [EkinTuriController::class, 'index'])->name('ekin_turlari.index');
+        Route::post('/ekin-turlari', [EkinTuriController::class, 'store'])->name('ekin_turlari.store');
+        Route::put('/ekin-turlari/{ekin}', [EkinTuriController::class, 'update'])->whereNumber('ekin')->name('ekin_turlari.update');
+        Route::delete('/ekin-turlari/{ekin}', [EkinTuriController::class, 'destroy'])->whereNumber('ekin')->name('ekin_turlari.destroy');
+    });
+
     Route::middleware('can:yonalishlar')->group(function () {
         Route::get('/yonalishlar', [YonalishController::class, 'index'])->name('yonalishlar.index');
         Route::post('/yonalishlar', [YonalishController::class, 'store'])->name('yonalishlar.store');

@@ -1,4 +1,4 @@
+{{-- Ekin turlari ma'lumotnomasidan (super admin yuritadi) --}}
 <datalist id="ekinlar">
-    @foreach (\App\Support\Ekin::ROYXAT as $e)<option value="{{ $e }}"></option>@endforeach
-    <option value="Ishlatilmayapti"></option>
+    @foreach (\App\Models\EkinTuri::nomlar() as $e)<option value="{{ $e }}"></option>@endforeach
 </datalist>

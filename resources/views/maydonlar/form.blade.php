@@ -59,9 +59,9 @@
                 <div class="row g-2 mb-3">
                     <div class="col-md-6">
                         <label class="form-label">{{ now()->year }}-yil ekini</label>
-                        <input name="ekin_turi" list="ekinlar" value="{{ old('ekin_turi', $maydon->ekin_turi) }}" class="form-control">
-                        <div class="form-text">Bir nechta ekin bo'lsa vergul bilan. Navi va maydoni — o'ngdagi "Yillar bo'yicha ekinlar" bo'limida.</div>
-                        @include('maydonlar._ekinlar')
+                        @include('maydonlar._ekin_select', ['nom' => 'ekin_turi', 'qiymat' => old('ekin_turi', $maydon->ekin_turi), 'klass' => 'form-select' . ($errors->has('ekin_turi') ? ' is-invalid' : '')])
+                        @error('ekin_turi')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <div class="form-text">Bir nechta ekin, navi va maydoni — o'ngdagi "Yillar bo'yicha ekinlar" bo'limida.</div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Hujjat bo'yicha maydon, ga</label>
@@ -137,7 +137,12 @@
                         @csrf
                         <div class="row g-2">
                             <div class="col-4 col-md-2"><input name="yil" type="number" value="{{ old('yil', now()->year) }}" class="form-control form-control-sm" required></div>
-                            <div class="col-8 col-md-4"><input name="ekin" list="ekinlar" value="{{ old('ekin') }}" class="form-control form-control-sm" placeholder="Ekin *" required></div>
+                            <div class="col-8 col-md-4">
+                                <select name="ekin_turi_id" class="form-select form-select-sm" required>
+                                    <option value="">Ekin *</option>
+                                    @foreach (\App\Models\EkinTuri::royxat() as $et)<option value="{{ $et->id }}" @selected(old('ekin_turi_id') == $et->id)>{{ $et->nomi }}</option>@endforeach
+                                </select>
+                            </div>
                             <div class="col-6 col-md-3"><input name="navi" value="{{ old('navi') }}" class="form-control form-control-sm" placeholder="Navi"></div>
                             <div class="col-6 col-md-3"><input name="maydon_ga" inputmode="decimal" value="{{ old('maydon_ga') }}" class="form-control form-control-sm" placeholder="ga (bo'sh — butun)"></div>
                             <div class="col-6 col-md-4"><input name="ekilgan_sana" type="date" value="{{ old('ekilgan_sana') }}" class="form-control form-control-sm" title="Ekilgan sana"></div>

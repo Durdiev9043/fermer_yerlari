@@ -18,7 +18,11 @@ class FermerReja extends Model
         'hosildan'  => 'boolean',
     ];
 
-    public const KORSATKICHLAR = \App\Support\Ekin::ROYXAT;
+    /** Reja ko'rsatkichlari = ekin turlari ma'lumotnomasi */
+    public static function korsatkichlar(): array
+    {
+        return \App\Models\EkinTuri::nomlar();
+    }
     public const BIRLIKLAR = ['tonna', 'sentner', 'ga', 'quti', 'mln so\'m'];
 
     public function fermer(): BelongsTo

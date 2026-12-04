@@ -167,8 +167,10 @@
                         <div class="row g-2">
                             <div class="col-4 col-md-2"><input name="yil" type="number" value="{{ old('yil', $joriyYil) }}" class="form-control form-control-sm" placeholder="Yil" required></div>
                             <div class="col-8 col-md-3">
-                                <input name="korsatkich" list="korsatkichlar" value="{{ old('korsatkich') }}" class="form-control form-control-sm" placeholder="Ko'rsatkich (Paxta...)" required>
-                                <datalist id="korsatkichlar">@foreach (\App\Models\FermerReja::KORSATKICHLAR as $k)<option value="{{ $k }}"></option>@endforeach</datalist>
+                                <select name="korsatkich" class="form-select form-select-sm" required>
+                                    <option value="">Ekin (ko'rsatkich) *</option>
+                                    @foreach (\App\Models\FermerReja::korsatkichlar() as $k)<option value="{{ $k }}" @selected(old('korsatkich') === $k)>{{ $k }}</option>@endforeach
+                                </select>
                             </div>
                             <div class="col-4 col-md-2"><input name="reja" inputmode="decimal" value="{{ old('reja') }}" class="form-control form-control-sm" placeholder="Reja" required></div>
                             <div class="col-4 col-md-2"><input name="bajarildi" inputmode="decimal" value="{{ old('bajarildi') }}" class="form-control form-control-sm" placeholder="Bajarildi"></div>
@@ -249,8 +251,24 @@
                                 <td class="text-end">{{ $tn($e['qarz_uzish']) }}</td>
                                 <td class="text-end">{{ number_format($e['summa'], 0, '.', ' ') }}</td>
                             </tr>
+                            @foreach ($e['sinflar'] as $sf)
+                                <tr class="small text-muted">
+                                    <td class="ps-4">{{ $sf['sinf'] }}</td>
+                                    <td class="text-end">{{ $tn($sf['jami']) }}</td>
+                                    <td class="text-end">{{ $tn($sf['pullik']) }}</td>
+                                    <td class="text-end">{{ $tn($sf['qarz_uzish']) }}</td>
+                                    <td class="text-end">{{ number_format($sf['summa'], 0, '.', ' ') }}</td>
+                                </tr>
+                            @endforeach
                         @endforeach
                         </tbody>
+                        <tfoot class="fw-bold table-light">
+                            <tr><td>Jami</td>
+                                <td class="text-end">{{ $tn(array_sum(array_column($hosilJami, 'jami'))) }}</td>
+                                <td class="text-end">{{ $tn(array_sum(array_column($hosilJami, 'pullik'))) }}</td>
+                                <td class="text-end">{{ $tn(array_sum(array_column($hosilJami, 'qarz_uzish'))) }}</td>
+                                <td class="text-end">{{ number_format(array_sum(array_column($hosilJami, 'summa')), 0, '.', ' ') }}</td></tr>
+                        </tfoot>
                     </table>
                 @else
                     <p class="text-muted">Bu yil hosil topshirilmagan.</p>
@@ -259,17 +277,38 @@
                 <h6 class="mt-3">Punktlardan qarzi</h6>
                 @if (count($punktQarzlari))
                     <table class="table table-sm">
-                        <thead><tr><th>Punkt</th><th class="text-end">Qarz, so'm</th><th class="text-end">Hosil bilan uzildi</th><th class="text-end">Qoldiq</th></tr></thead>
+                        <thead><tr><th>Punkt</th><th class="text-end">Qarz, so'm</th><th class="text-end">Hosil bilan uzildi</th><th class="text-end">Qoldiq, so'm</th>
+                            <th class="text-end">Qarz, t</th><th class="text-end">Topshirildi, t</th><th class="text-end">Qoldiq, t</th></tr></thead>
                         <tbody>
                         @foreach ($punktQarzlari as $pq)
                             <tr>
-                                <td>{{ $pq['punkt'] }}</td>
+                                <td>{{ $pq['punkt'] }} @if($pq['ekin'])<span class="small text-muted">({{ $pq['ekin'] }})</span>@endif</td>
                                 <td class="text-end">{{ number_format($pq['qarz'], 0, '.', ' ') }}</td>
                                 <td class="text-end">{{ number_format($pq['uzildi'], 0, '.', ' ') }}</td>
                                 <td class="text-end fw-bold {{ $pq['qoldiq'] > 0 ? 'text-danger' : 'text-success' }}">{{ number_format($pq['qoldiq'], 0, '.', ' ') }}</td>
+                                <td class="text-end">{{ $pq['qarz_t'] ? $tn($pq['qarz_t']) : '—' }}</td>
+                                <td class="text-end">{{ $pq['qarz_t'] ? $tn($pq['uzildi_t']) : '—' }}</td>
+                                <td class="text-end fw-bold {{ $pq['qoldiq_t'] > 0 ? 'text-danger' : '' }}">{{ $pq['qarz_t'] ? $tn($pq['qoldiq_t']) : '—' }}</td>
                             </tr>
+                            @foreach ($pq['sinflar'] as $sf)
+                                <tr class="small text-muted">
+                                    <td class="ps-4" colspan="4">{{ $sf['ekin'] }}{{ $sf['sinf'] ? ', ' . $sf['sinf'] : '' }}</td>
+                                    <td class="text-end">{{ $tn($sf['qarz_t']) }}</td>
+                                    <td class="text-end">{{ $tn($sf['uzildi_t']) }}</td>
+                                    <td class="text-end {{ $sf['qoldiq_t'] > 0 ? 'text-danger' : '' }}">{{ $tn($sf['qoldiq_t']) }}</td>
+                                </tr>
+                            @endforeach
                         @endforeach
                         </tbody>
+                        <tfoot class="fw-bold table-light">
+                            <tr><td>Jami</td>
+                                <td class="text-end">{{ number_format(array_sum(array_column($punktQarzlari, 'qarz')), 0, '.', ' ') }}</td>
+                                <td class="text-end">{{ number_format(array_sum(array_column($punktQarzlari, 'uzildi')), 0, '.', ' ') }}</td>
+                                <td class="text-end">{{ number_format(array_sum(array_column($punktQarzlari, 'qoldiq')), 0, '.', ' ') }}</td>
+                                <td class="text-end">{{ $tn(array_sum(array_column($punktQarzlari, 'qarz_t'))) }}</td>
+                                <td class="text-end">{{ $tn(array_sum(array_column($punktQarzlari, 'uzildi_t'))) }}</td>
+                                <td class="text-end">{{ $tn(array_sum(array_column($punktQarzlari, 'qoldiq_t'))) }}</td></tr>
+                        </tfoot>
                     </table>
                 @else
                     <p class="text-muted small">Punktlardan qarzi yo'q.</p>
@@ -282,30 +321,18 @@
                         <h6 class="mt-3">Hosil topshirildi</h6>
                         @include('hosil._forma', ['fermer' => $fermer, 'punktlar' => $punktlar])
 
-                        <details class="mt-3">
-                            <summary>Punktdan olingan qarzni yozish</summary>
-                            <form method="POST" action="{{ route('punkt_qarzi.store', $fermer) }}" class="border rounded p-2 bg-light mt-2">
-                                @csrf
-                                <div class="row g-2">
-                                    <div class="col-md-4">
-                                        <select name="punkt_id" class="form-select form-select-sm" required>
-                                            <option value="">— punkt —</option>
-                                            @foreach ($punktlar as $p)<option value="{{ $p->id }}">{{ $p->nomi }}</option>@endforeach
-                                        </select>
-                                    </div>
-                                    <div class="col-6 col-md-2"><input type="date" name="sana" value="{{ today()->format('Y-m-d') }}" class="form-control form-control-sm" required></div>
-                                    <div class="col-6 col-md-2"><input name="summa" inputmode="decimal" class="form-control form-control-sm" placeholder="Summa, so'm" required></div>
-                                    <div class="col-md-3"><input name="izoh" class="form-control form-control-sm" placeholder="avans, o'g'it, yoqilg'i..."></div>
-                                    <div class="col-md-1 d-grid"><button class="btn btn-sm btn-warning">+</button></div>
-                                </div>
-                            </form>
+                        <details class="mt-3" @if(old('_forma') === 'qarz') open @endif>
+                            <summary>Punkt qarz berdi (pulda yoki hosil hisobida, sinflar bo'yicha)</summary>
+                            @include('hosil._qarz_forma', ['fermer' => $fermer, 'punktlar' => $punktlar])
                             @if ($qarzYozuvlari->isNotEmpty())
                                 <table class="table table-sm mt-2 mb-0">
+                                    <thead><tr><th>Sana</th><th>Punkt</th><th>Hosil hisobida</th><th class="text-end">Summa, so'm</th><th>Izoh</th><th></th></tr></thead>
                                     @foreach ($qarzYozuvlari as $q)
                                         <tr>
                                             <td class="small">{{ $q->sana->format('d.m.Y') }}</td>
                                             <td class="small">{{ $q->punkt?->nomi }}</td>
-                                            <td class="text-end small">{{ number_format($q->summa, 0, '.', ' ') }} so'm</td>
+                                            <td class="small">{{ $q->hosilda() ?? '—' }}</td>
+                                            <td class="text-end small">{{ number_format($q->summa, 0, '.', ' ') }}</td>
                                             <td class="small text-muted">{{ $q->izoh }}</td>
                                             <td class="text-end">
                                                 <form method="POST" action="{{ route('punkt_qarzi.destroy', $q) }}" onsubmit="return confirm('Qarz yozuvini o\'chirasizmi?')">
@@ -314,6 +341,11 @@
                                             </td>
                                         </tr>
                                     @endforeach
+                                    <tfoot class="fw-bold table-light">
+                                        <tr><td colspan="2">Jami</td>
+                                            <td class="small">{{ $tn($qarzYozuvlari->sum('miqdor')) }} t</td>
+                                            <td class="text-end">{{ number_format($qarzYozuvlari->sum('summa'), 0, '.', ' ') }}</td><td colspan="2"></td></tr>
+                                    </tfoot>
                                 </table>
                             @endif
                         </details>
@@ -327,7 +359,7 @@
                             <tr>
                                 <td class="text-nowrap small">{{ $h->sana->format('d.m.Y') }}</td>
                                 <td class="small">{{ $h->punkt?->nomi }}</td>
-                                <td>{{ $h->ekin }}</td>
+                                <td>{{ $h->ekin }}@if($h->sinf) <span class="small text-muted">{{ $h->sinf }}</span>@endif</td>
                                 <td class="text-end">{{ $tn($h->miqdor) }} t</td>
                                 <td class="text-end small">{{ $h->summa !== null ? number_format($h->summa, 0, '.', ' ') . " so'm" : '' }}</td>
                                 <td><span class="badge {{ $h->turi === 'qarz_uzish' ? 'bg-warning text-dark' : 'bg-success' }}">{{ $h->turiNomi() }}</span></td>
@@ -382,6 +414,9 @@
 // Reja qatoridagi ✎ tugmasi — ma'lumotlarni pastdagi formaga o'tkazadi
 document.querySelectorAll('.reja-tahrir').forEach(b => b.addEventListener('click', () => {
     const f = document.getElementById('reja-forma');
+    // Ro'yxatda yo'q eski ko'rsatkich bo'lsa — tanlovga qo'shiladi
+    const ks = f.elements['korsatkich'];
+    if (b.dataset.korsatkich && ![...ks.options].some(o => o.value === b.dataset.korsatkich)) ks.add(new Option(b.dataset.korsatkich, b.dataset.korsatkich));
     for (const k of ['yil', 'korsatkich', 'birlik', 'reja', 'bajarildi', 'izoh']) f.elements[k].value = b.dataset[k] ?? '';
     f.scrollIntoView({ behavior: 'smooth', block: 'center' });
     f.elements['bajarildi'].focus();
