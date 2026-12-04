@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\MobilController;
+use App\Http\Controllers\HisobotController;
+use App\Http\Controllers\HosilController;
+use App\Http\Controllers\KonturEkinController;
+use App\Http\Controllers\PunktController;
 use App\Http\Controllers\TopshiriqController;
 use App\Http\Controllers\XaritaController;
 use App\Http\Middleware\FaolFoydalanuvchi;
@@ -34,12 +38,21 @@ Route::prefix('v1')->group(function () {
             Route::get('/nuqta', [MobilController::class, 'nuqta']);
             Route::get('/fermerlar/{fermer}', [MobilController::class, 'fermer'])->whereNumber('fermer');
             Route::get('/topshiriqlar', [TopshiriqController::class, 'index']); // ?holat=faol|muddati_otgan|bajarilgan|hammasi
+            Route::get('/punktlar', [PunktController::class, 'index']);         // ?tuman_id=
+            Route::get('/hosil', [HosilController::class, 'index']);            // ?dan=&gacha=&fermer_id=&punkt_id=
+            Route::get('/hisobot', HisobotController::class);                   // ?tuman_id=&yil=&dan=&gacha=
         });
 
         // Og'zaki topshiriqlarni yozish va bajarildi deb belgilash
         Route::middleware('can:fermer.tahrir')->group(function () {
             Route::post('/fermerlar/{fermer}/topshiriqlar', [TopshiriqController::class, 'store'])->whereNumber('fermer');
             Route::post('/topshiriqlar/{topshiriq}/holat', [TopshiriqController::class, 'holat'])->whereNumber('topshiriq');
+        });
+
+        // Hosil topshirish va punkt qarzi (operator, rahbarlar, punkt xodimi)
+        Route::middleware('can:hosil')->group(function () {
+            Route::post('/fermerlar/{fermer}/hosil', [HosilController::class, 'store'])->whereNumber('fermer');
+            Route::post('/fermerlar/{fermer}/punkt-qarzi', [HosilController::class, 'qarzStore'])->whereNumber('fermer');
         });
 
         // Kontur kiritish va tahrirlash
@@ -49,6 +62,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/kontur', [XaritaController::class, 'store']);
             Route::put('/kontur/{maydon}', [XaritaController::class, 'update'])->whereNumber('maydon');
             Route::delete('/kontur/{maydon}', [XaritaController::class, 'konturOchir'])->whereNumber('maydon');
+            Route::post('/maydonlar/{maydon}/ekinlar', [KonturEkinController::class, 'store'])->whereNumber('maydon');
+            Route::delete('/kontur-ekinlari/{ekin}', [KonturEkinController::class, 'destroy'])->whereNumber('ekin');
         });
     });
 });

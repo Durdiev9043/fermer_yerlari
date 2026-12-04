@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\QabulPunkti;
 use App\Models\Tuman;
 use App\Models\User;
 use App\Models\Viloyat;
@@ -78,7 +79,7 @@ class FoydalanuvchiController extends Controller
         // O'z rolini, hududini va faolligini o'zgartirib bo'lmaydi
         if ($user->is(auth()->user())) {
             $r->merge([
-                'rol' => $user->rol, 'viloyat_id' => $user->viloyat_id, 'tuman_id' => $user->tuman_id,
+                'rol' => $user->rol, 'viloyat_id' => $user->viloyat_id, 'tuman_id' => $user->tuman_id, 'punkt_id' => $user->punkt_id,
                 'faol' => $user->faol ? '1' : '0',
             ]);
         }
@@ -107,6 +108,8 @@ class FoydalanuvchiController extends Controller
             'tumanlar'   => $this->tumanlar(),
             'rollar'     => $rollar,
             'darajalar'  => collect(config('ruxsatlar.rollar'))->map(fn ($x) => $x['daraja'] ?? 'tuman')->all(),
+            'punktRollari' => collect(config('ruxsatlar.rollar'))->filter(fn ($x) => $x['punkt'] ?? false)->keys()->values()->all(),
+            'punktlar'   => QabulPunkti::ruxsatli()->orderBy('nomi')->get(['id', 'nomi', 'tuman_id']),
         ]);
     }
 
@@ -159,11 +162,15 @@ class FoydalanuvchiController extends Controller
             'rol'        => ['required', Rule::in(array_keys($ruxsatli))],
             'viloyat_id' => ['nullable', Rule::requiredIf($daraja === 'viloyat'), 'integer', 'exists:viloyatlar,id'],
             'tuman_id'   => ['nullable', Rule::requiredIf($daraja === 'tuman'), 'integer', 'exists:tumanlar,id'],
+            'punkt_id'   => ['nullable', Rule::requiredIf(User::punktRolimi($r->input('rol'))), 'integer',
+                             Rule::exists('qabul_punktlari', 'id')->where('tuman_id', (int) $r->input('tuman_id'))],
             'password'   => [$f ? 'nullable' : 'required', 'string', 'min:8', 'confirmed'],
         ], [
             'login.regex'          => "Login faqat lotin harflari, raqamlar va _ . - belgilaridan iborat bo'lsin.",
             'viloyat_id.required'  => 'Viloyatni tanlang.',
             'tuman_id.required'    => 'Tumanni tanlang.',
+            'punkt_id.required'    => 'Punkt xodimi uchun qabul punktini tanlang.',
+            'punkt_id.exists'      => 'Tanlangan punkt shu tumanga tegishli emas.',
         ], [
             'name' => 'F.I.Sh.', 'login' => 'Login', 'rol' => 'Rol', 'password' => 'Parol',
         ]);
@@ -184,6 +191,10 @@ class FoydalanuvchiController extends Controller
                 abort_unless($ozi || $u->tumanRuxsati((int) $data['tuman_id']), 403,
                     "Bu tumanga foydalanuvchi qo'shishga ruxsatingiz yo'q.");
                 $data['viloyat_id'] = Tuman::whereKey($data['tuman_id'])->value('viloyat_id');
+        }
+
+        if (! User::punktRolimi($data['rol'])) {
+            $data['punkt_id'] = null;
         }
 
         if (empty($data['password'])) {

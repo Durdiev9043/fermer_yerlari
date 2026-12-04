@@ -191,6 +191,10 @@ class XaritaController extends Controller
             'toifa_rang'       => $m->fermer?->toifa?->rang,
             'yonalishlar'      => $m->fermer?->relationLoaded('yonalishlar') ? $m->fermer->yonalishlar->pluck('nomi')->implode(', ') : null,
             'ekin_turi'        => $m->ekin_turi,
+            // Shu yil ekilgan ekin(lar): "Bug'doy (12,5 ga), Sabzavot"
+            'bu_yil_ekin'      => $m->relationLoaded('buYilEkinlar')
+                ? ($m->buYilEkinlar->map(fn ($e) => $e->ekin . ($e->maydon_ga ? ' (' . rtrim(rtrim(number_format($e->maydon_ga, 2, ',', ''), '0'), ',') . ' ga)' : ''))->implode(', ') ?: null)
+                : $m->ekin_turi,
             'hujjat_maydon_ga' => $m->hujjat_maydon_ga,
             'maydon_ga'        => $m->maydon_ga,
             'ijara_boshi'      => $m->ijara_boshi?->format('Y-m-d'),

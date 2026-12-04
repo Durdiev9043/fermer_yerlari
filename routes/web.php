@@ -4,8 +4,12 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FermerController;
 use App\Http\Controllers\FoydalanuvchiController;
+use App\Http\Controllers\HisobotController;
+use App\Http\Controllers\HosilController;
+use App\Http\Controllers\PunktController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\JurnalController;
+use App\Http\Controllers\KonturEkinController;
 use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\RejaController;
 use App\Http\Controllers\ToifaController;
@@ -45,12 +49,24 @@ Route::middleware(['auth', FaolFoydalanuvchi::class])->group(function () {
         Route::post('/topshiriqlar/{topshiriq}/holat', [TopshiriqController::class, 'holat'])->whereNumber('topshiriq')->name('topshiriqlar.holat');
     });
 
+    // ---------- Hosil topshirish va punkt qarzlari (operator, rahbarlar, punkt xodimi) ----------
+    Route::middleware('can:hosil')->group(function () {
+        Route::post('/fermerlar/{fermer}/hosil', [HosilController::class, 'store'])->whereNumber('fermer')->name('hosil.store');
+        Route::delete('/hosil/{hosil}', [HosilController::class, 'destroy'])->whereNumber('hosil')->name('hosil.destroy');
+        Route::post('/fermerlar/{fermer}/punkt-qarzi', [HosilController::class, 'qarzStore'])->whereNumber('fermer')->name('punkt_qarzi.store');
+        Route::delete('/punkt-qarzi/{qarz}', [HosilController::class, 'qarzDestroy'])->whereNumber('qarz')->name('punkt_qarzi.destroy');
+    });
+
     // ---------- Konturlar: tahrirlash ----------
     Route::middleware('can:maydon.tahrir')->group(function () {
         Route::get('/maydonlar/yangi', [YerMaydoniController::class, 'create'])->name('maydonlar.create');
         Route::post('/maydonlar', [YerMaydoniController::class, 'store'])->name('maydonlar.store');
         Route::get('/maydonlar/{maydon}/tahrir', [YerMaydoniController::class, 'edit'])->whereNumber('maydon')->name('maydonlar.edit');
         Route::put('/maydonlar/{maydon}', [YerMaydoniController::class, 'update'])->whereNumber('maydon')->name('maydonlar.update');
+
+        // Konturga yil bo'yicha ekilgan ekinlar
+        Route::post('/maydonlar/{maydon}/ekinlar', [KonturEkinController::class, 'store'])->whereNumber('maydon')->name('kontur_ekin.store');
+        Route::delete('/kontur-ekinlari/{ekin}', [KonturEkinController::class, 'destroy'])->whereNumber('ekin')->name('kontur_ekin.destroy');
 
         // Xarita API
         Route::get('/api/chizilmaganlar', [XaritaController::class, 'chizilmaganlar']);
@@ -79,6 +95,8 @@ Route::middleware(['auth', FaolFoydalanuvchi::class])->group(function () {
         Route::get('/fermerlar', [FermerController::class, 'index'])->name('fermerlar.index');
         Route::get('/fermerlar/{fermer}', [FermerController::class, 'show'])->whereNumber('fermer')->name('fermerlar.show');
         Route::get('/topshiriqlar', [TopshiriqController::class, 'index'])->name('topshiriqlar.index');
+        Route::get('/hosil', [HosilController::class, 'index'])->name('hosil.index');
+        Route::get('/hisobotlar', HisobotController::class)->name('hisobotlar');
     });
 
     // ---------- Import ----------
@@ -123,6 +141,14 @@ Route::middleware(['auth', FaolFoydalanuvchi::class])->group(function () {
         Route::post('/yonalishlar', [YonalishController::class, 'store'])->name('yonalishlar.store');
         Route::put('/yonalishlar/{yonalish}', [YonalishController::class, 'update'])->whereNumber('yonalish')->name('yonalishlar.update');
         Route::delete('/yonalishlar/{yonalish}', [YonalishController::class, 'destroy'])->whereNumber('yonalish')->name('yonalishlar.destroy');
+    });
+
+    // ---------- Hosil qabul punktlari (tuman operatori, super admin) ----------
+    Route::middleware('can:punktlar')->group(function () {
+        Route::get('/punktlar', [PunktController::class, 'index'])->name('punktlar.index');
+        Route::post('/punktlar', [PunktController::class, 'store'])->name('punktlar.store');
+        Route::put('/punktlar/{punkt}', [PunktController::class, 'update'])->whereNumber('punkt')->name('punktlar.update');
+        Route::delete('/punktlar/{punkt}', [PunktController::class, 'destroy'])->whereNumber('punkt')->name('punktlar.destroy');
     });
 
     // ---------- Jurnal ----------

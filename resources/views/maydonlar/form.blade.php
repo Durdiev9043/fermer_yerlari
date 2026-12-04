@@ -58,8 +58,9 @@
 
                 <div class="row g-2 mb-3">
                     <div class="col-md-6">
-                        <label class="form-label">Ekin turi</label>
+                        <label class="form-label">{{ now()->year }}-yil ekini</label>
                         <input name="ekin_turi" list="ekinlar" value="{{ old('ekin_turi', $maydon->ekin_turi) }}" class="form-control">
+                        <div class="form-text">Bir nechta ekin bo'lsa vergul bilan. Navi va maydoni — o'ngdagi "Yillar bo'yicha ekinlar" bo'limida.</div>
                         @include('maydonlar._ekinlar')
                     </div>
                     <div class="col-md-6">
@@ -108,6 +109,47 @@
 
         @if ($maydon->exists)
             <div class="col-lg-6">
+                {{-- ----- Yillar bo'yicha ekinlar ----- --}}
+                <div class="card shadow-sm mb-4" id="ekinlar-bolimi"><div class="card-body">
+                    <h5>Yillar bo'yicha ekinlar</h5>
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Yil</th><th>Ekin</th><th>Navi</th><th class="text-end">Maydon, ga</th><th>Fermer</th><th></th></tr></thead>
+                        <tbody>
+                        @forelse ($ekinlar as $e)
+                            <tr class="{{ $e->yil == now()->year ? 'table-success' : '' }}">
+                                <td class="fw-semibold">{{ $e->yil }}</td>
+                                <td>{{ $e->ekin }}@if($e->izoh)<div class="small text-muted">{{ $e->izoh }}</div>@endif</td>
+                                <td class="small">{{ $e->navi }}</td>
+                                <td class="text-end">{{ $e->maydon_ga ? number_format($e->maydon_ga, 2, ',', ' ') : 'butun kontur' }}</td>
+                                <td class="small">{{ $e->fermer?->nomi }}</td>
+                                <td class="text-end">
+                                    <form method="POST" action="{{ route('kontur_ekin.destroy', $e) }}" onsubmit="return confirm('Ekin yozuvini o\'chirasizmi?')">
+                                        @csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">×</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="text-muted">Kiritilmagan</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                    <form method="POST" action="{{ route('kontur_ekin.store', $maydon) }}" class="border rounded p-2 bg-light">
+                        @csrf
+                        <div class="row g-2">
+                            <div class="col-4 col-md-2"><input name="yil" type="number" value="{{ old('yil', now()->year) }}" class="form-control form-control-sm" required></div>
+                            <div class="col-8 col-md-4"><input name="ekin" list="ekinlar" value="{{ old('ekin') }}" class="form-control form-control-sm" placeholder="Ekin *" required></div>
+                            <div class="col-6 col-md-3"><input name="navi" value="{{ old('navi') }}" class="form-control form-control-sm" placeholder="Navi"></div>
+                            <div class="col-6 col-md-3"><input name="maydon_ga" inputmode="decimal" value="{{ old('maydon_ga') }}" class="form-control form-control-sm" placeholder="ga (bo'sh — butun)"></div>
+                            <div class="col-6 col-md-4"><input name="ekilgan_sana" type="date" value="{{ old('ekilgan_sana') }}" class="form-control form-control-sm" title="Ekilgan sana"></div>
+                            <div class="col-6 col-md-6"><input name="izoh" value="{{ old('izoh') }}" class="form-control form-control-sm" placeholder="Izoh"></div>
+                            <div class="col-md-2 d-grid"><button class="btn btn-sm btn-success">+</button></div>
+                        </div>
+                        @if ($errors->hasAny(['yil', 'ekin', 'maydon_ga', 'navi']))
+                            <div class="text-danger small mt-1">{{ $errors->first('ekin') ?: $errors->first('maydon_ga') ?: $errors->first('yil') }}</div>
+                        @endif
+                    </form>
+                </div></div>
+
                 <div class="card shadow-sm mb-4"><div class="card-body">
                     <h5>Egalik tarixi</h5>
                     <table class="table table-sm mb-0">

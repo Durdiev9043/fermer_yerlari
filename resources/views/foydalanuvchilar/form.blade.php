@@ -39,7 +39,7 @@
                 <label class="form-label">Rol *</label>
                 <select name="rol" id="rol" class="form-select @error('rol') is-invalid @enderror" @disabled($ozi)>
                     @foreach ($rollar as $k => $v)
-                        <option value="{{ $k }}" data-daraja="{{ $darajalar[$k] ?? 'tuman' }}" @selected($joriyRol === $k)>{{ $v }}</option>
+                        <option value="{{ $k }}" data-daraja="{{ $darajalar[$k] ?? 'tuman' }}" data-punkt="{{ in_array($k, $punktRollari, true) ? 1 : 0 }}" @selected($joriyRol === $k)>{{ $v }}</option>
                     @endforeach
                 </select>
                 @error('rol')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -69,6 +69,18 @@
                     @endforeach
                 </select>
                 @error('tuman_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+
+            <div class="col-md-6" id="punkt-blok">
+                <label class="form-label">Qabul punkti *</label>
+                <select name="punkt_id" id="punkt_id" class="form-select @error('punkt_id') is-invalid @enderror" @disabled($ozi)>
+                    <option value="">— tanlang —</option>
+                    @foreach ($punktlar as $p)
+                        <option value="{{ $p->id }}" data-tuman="{{ $p->tuman_id }}" @selected(old('punkt_id', $f->punkt_id) == $p->id)>{{ $p->nomi }}</option>
+                    @endforeach
+                </select>
+                <div class="form-text">Punkt xodimi hosilni faqat shu punkt nomidan kiritadi.</div>
+                @error('punkt_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
         </div>
 
@@ -126,12 +138,23 @@
     const rol = document.getElementById('rol');
     const viloyat = document.getElementById('viloyat-blok');
     const tuman = document.getElementById('tuman-blok');
+    const punkt = document.getElementById('punkt-blok');
+    const tumanSel = document.querySelector('select[name=tuman_id]');
+    const punktSel = document.getElementById('punkt_id');
     function yangila() {
-        const d = rol.options[rol.selectedIndex]?.dataset.daraja || 'tuman';
+        const o = rol.options[rol.selectedIndex];
+        const d = o?.dataset.daraja || 'tuman';
         viloyat.classList.toggle('d-none', d !== 'viloyat');
         tuman.classList.toggle('d-none', d !== 'tuman');
+        punkt.classList.toggle('d-none', o?.dataset.punkt !== '1');
+        // Faqat tanlangan tuman punktlari
+        for (const p of punktSel.options) {
+            if (p.value) p.hidden = tumanSel.value !== '' && p.dataset.tuman !== tumanSel.value;
+        }
+        if (punktSel.selectedOptions[0]?.hidden) punktSel.value = '';
     }
     rol.addEventListener('change', yangila);
+    tumanSel.addEventListener('change', yangila);
     yangila();
 })();
 </script>

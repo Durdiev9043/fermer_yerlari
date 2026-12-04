@@ -37,7 +37,14 @@ class RejaController extends Controller
         ]);
         $yangi = ! $reja->exists;
         $eski = $reja->getOriginal();
-        $reja->fill($d + ['korsatkich' => trim($d['korsatkich'])])->save();
+        $reja->fill($d + ['korsatkich' => trim($d['korsatkich'])]);
+        if (array_key_exists('bajarildi', $d) && $r->filled('bajarildi')) {
+            $reja->hosildan = false;
+        }
+        $reja->save();
+        // Birligi tonna/sentner/kg bo'lsa — punktga topshirilgan hosildan, ga bo'lsa — ekilgan maydondan
+        \App\Support\HosilXizmati::bittaReja($reja);
+        $reja->refresh();
 
         if ($yangi) {
             Jurnal::yoz('yaratildi', $reja, ['fermer' => $fermer->nomi, 'reja' => $reja->reja, 'bajarildi' => $reja->bajarildi]);

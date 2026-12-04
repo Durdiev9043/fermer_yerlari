@@ -28,6 +28,8 @@
                     <a class="nav-link @if(request()->routeIs('maydonlar.*')) active @endif" href="{{ route('maydonlar.index') }}">Konturlar</a>
                     <a class="nav-link @if(request()->routeIs('fermerlar.*')) active @endif" href="{{ route('fermerlar.index') }}">Fermerlar</a>
                     @php($muddatiOtgan = \App\Models\Topshiriq::ruxsatli()->faol()->whereDate('muddat', '<', today())->count())
+                    <a class="nav-link @if(request()->routeIs('hosil.*')) active @endif" href="{{ route('hosil.index') }}">Hosil</a>
+                    <a class="nav-link @if(request()->routeIs('hisobotlar')) active @endif" href="{{ route('hisobotlar') }}">Hisobotlar</a>
                     <a class="nav-link @if(request()->routeIs('topshiriqlar.*')) active @endif" href="{{ route('topshiriqlar.index') }}">
                         Topshiriqlar
                         @if ($muddatiOtgan)<span class="badge rounded-pill bg-danger" title="Muddati o'tgan">{{ $muddatiOtgan }}</span>@endif
@@ -44,6 +46,9 @@
                 @endcan
                 @can('toifalar')
                     <a class="nav-link @if(request()->routeIs('toifalar.*')) active @endif" href="{{ route('toifalar.index') }}">Toifalar</a>
+                @endcan
+                @can('punktlar')
+                    <a class="nav-link @if(request()->routeIs('punktlar.*')) active @endif" href="{{ route('punktlar.index') }}">Punktlar</a>
                 @endcan
                 @can('yonalishlar')
                     <a class="nav-link @if(request()->routeIs('yonalishlar.*')) active @endif" href="{{ route('yonalishlar.index') }}">Yo'nalishlar</a>

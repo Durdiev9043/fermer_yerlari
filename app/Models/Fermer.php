@@ -54,6 +54,11 @@ class Fermer extends Model
         return $this->hasMany(Topshiriq::class);
     }
 
+    public function hosillar(): HasMany
+    {
+        return $this->hasMany(HosilTopshirish::class);
+    }
+
     public function faolTopshiriqlar(): HasMany
     {
         return $this->hasMany(Topshiriq::class)->where('bajarildi', false);
@@ -85,6 +90,7 @@ class Fermer extends Model
             'rahbar'           => $this->rahbar,
             'telefon'          => $this->telefon,
             'tuman'            => $this->tuman?->nomi,
+            'tuman_id'         => $this->tuman_id,
             'toifa'            => $this->toifa?->nomi,
             'toifa_rang'       => $this->toifa?->rang,
             'yonalishlar'      => $this->yonalishlar->pluck('nomi')->values(),
@@ -94,6 +100,15 @@ class Fermer extends Model
             'joriy_yil'        => (int) now()->year,
             'rejalar'          => $this->rejalar->map(fn ($r) => $r->toApi())->values(),
             'topshiriqlar'     => $faol->concat($bajarilgan)->map(fn ($t) => $t->toApi())->values(),
+            // Shu yil konturlarga ekilgan ekinlar: [{ekin, ga, konturlar}]
+            'bu_yil_ekinlar'   => \App\Support\HosilXizmati::ekinMaydonlari($this->id, (int) now()->year)->values(),
+            'hosil'            => [
+                'yil'            => (int) now()->year,
+                'ekinlar'        => \App\Support\HosilXizmati::yillikJami($this->id, (int) now()->year),
+                'punkt_qarzlari' => \App\Support\HosilXizmati::punktQarzlari($this->id),
+                'oxirgilar'      => HosilTopshirish::with('punkt:id,nomi')->where('fermer_id', $this->id)
+                    ->orderByDesc('sana')->orderByDesc('id')->limit(10)->get()->map(fn ($h) => $h->toApi())->values(),
+            ],
             'konturlar_soni'   => $this->maydonlar()->count(),
             'jami_maydon_ga'   => round((float) $this->maydonlar()->sum('maydon_ga'), 2),
         ];

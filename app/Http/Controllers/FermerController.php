@@ -6,6 +6,9 @@ use App\Models\EgalikTarixi;
 use App\Models\Fermer;
 use App\Models\FermerToifa;
 use App\Models\FermerYonalish;
+use App\Models\PunktQarzi;
+use App\Models\QabulPunkti;
+use App\Support\HosilXizmati;
 use App\Models\YerMaydoni;
 use App\Support\Jurnal;
 use Illuminate\Http\Request;
@@ -51,7 +54,19 @@ class FermerController extends Controller
         $tarix = EgalikTarixi::with('maydon:id,kontur_raqami')
             ->where('fermer_id', $fermer->id)->orderByDesc('dan')->get();
 
-        return view('fermerlar.show', compact('fermer', 'maydonlar', 'tarix'));
+        // Hosil topshirish va punkt qarzlari
+        $hosilJami = HosilXizmati::yillikJami($fermer->id, (int) now()->year);
+        $punktQarzlari = HosilXizmati::punktQarzlari($fermer->id);
+        $hosillar = $fermer->hosillar()->with('punkt:id,nomi')->orderByDesc('sana')->orderByDesc('id')->limit(15)->get();
+        $qarzYozuvlari = PunktQarzi::with('punkt:id,nomi')->where('fermer_id', $fermer->id)->orderByDesc('sana')->get();
+        $punktlar = QabulPunkti::where('tuman_id', $fermer->tuman_id)
+            ->when(auth()->user()->punktCheklovi() !== null, fn ($q) => $q->whereKey(auth()->user()->punktCheklovi()))
+            ->orderBy('nomi')->get(['id', 'nomi', 'tuman_id']);
+        $buYilEkinlar = \App\Support\HosilXizmati::ekinMaydonlari($fermer->id, (int) now()->year);
+
+        return view('fermerlar.show', compact(
+            'fermer', 'maydonlar', 'tarix', 'hosilJami', 'punktQarzlari', 'hosillar', 'qarzYozuvlari', 'punktlar', 'buYilEkinlar'
+        ));
     }
 
     public function create()

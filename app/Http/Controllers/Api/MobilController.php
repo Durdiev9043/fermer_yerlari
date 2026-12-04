@@ -99,6 +99,8 @@ class MobilController extends Controller
                 'geometriya' => $maydon->geojson ? json_decode($maydon->geojson) : null,
             ],
             'tarix'  => $tarix,
+            // Yillar bo'yicha ekilgan ekinlar (yangi yil birinchi)
+            'ekinlar' => $maydon->ekinlar()->with('fermer:id,nomi')->orderByDesc('yil')->orderBy('id')->get()->map(fn ($e) => $e->toApi()),
             // Fermerning to'liq ma'lumoti: rahbar, telefon, soliq qarzi, yillik rejalar, topshiriqlar
             'fermer' => $maydon->fermer_id ? Fermer::find($maydon->fermer_id)?->karta() : null,
         ]);
@@ -137,7 +139,7 @@ class MobilController extends Controller
 
     private function foydalanuvchi(User $u): array
     {
-        $u->loadMissing(['tuman:id,nomi', 'viloyat:id,nomi']);
+        $u->loadMissing(['tuman:id,nomi', 'viloyat:id,nomi', 'punkt:id,nomi']);
         $gate = Gate::forUser($u);
 
         return [
@@ -151,6 +153,8 @@ class MobilController extends Controller
             'tuman'     => $u->daraja() === 'tuman' && $u->tuman ? ['id' => $u->tuman->id, 'nomi' => $u->tuman->nomi] : null,
             // true — bir nechta tumanni ko'radi va ilovada tumanni o'zi tanlaydi
             'tuman_tanlash' => $u->kopTumanlimi(),
+            // Punkt xodimi: hosil faqat shu punkt nomidan yoziladi
+            'punkt'     => $u->punktCheklovi() !== null && $u->punkt ? ['id' => $u->punkt->id, 'nomi' => $u->punkt->nomi] : null,
             'ruxsatlar' => collect(User::RUXSATLAR)->mapWithKeys(fn ($p) => [$p => $gate->allows($p)])->all(),
         ];
     }

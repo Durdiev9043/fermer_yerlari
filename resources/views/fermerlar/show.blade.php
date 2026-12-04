@@ -128,7 +128,8 @@
                                     <td class="fw-semibold">{{ $yil }}@if($yil == $joriyYil) <span class="badge bg-info text-dark">bu yil</span>@endif</td>
                                     <td>{{ $r->korsatkich }}@if($r->izoh)<div class="small text-muted">{{ $r->izoh }}</div>@endif</td>
                                     <td class="text-end">{{ $son($r->reja) }} {{ $r->birlik }}</td>
-                                    <td class="text-end">{{ $r->bajarildi === null ? '—' : $son($r->bajarildi) . ' ' . $r->birlik }}</td>
+                                    <td class="text-end">{{ $r->bajarildi === null ? '—' : $son($r->bajarildi) . ' ' . $r->birlik }}
+                                        @if($r->hosildan)<div><span class="badge bg-light text-secondary border" title="{{ in_array(mb_strtolower($r->birlik), ['ga', 'gektar']) ? 'Konturlarga ekilgan maydondan' : 'Punktlarga topshirilgan hosildan' }} avtomatik hisoblangan">avtomatik</span></div>@endif</td>
                                     <td>
                                         @if ($foiz !== null)
                                             <div class="progress" style="height: 18px" title="{{ $foiz }}%">
@@ -161,7 +162,8 @@
                 @can('fermer.tahrir')
                     <form method="POST" action="{{ route('rejalar.store', $fermer) }}" id="reja-forma" class="border rounded p-2 bg-light">
                         @csrf
-                        <div class="small text-muted mb-2">Reja qo'shish. Shu yil va ko'rsatkich bo'yicha reja bor bo'lsa — yangilanadi.</div>
+                        <div class="small text-muted mb-2">Reja qo'shish. Shu yil va ko'rsatkich bo'yicha reja bor bo'lsa — yangilanadi.
+                            Birligi <b>tonna/sentner</b> bo'lsa "bajarildi" punktlarga topshirilgan shu ekin hosilidan, <b>ga</b> bo'lsa konturlarga ekilgan maydondan avtomatik hisoblanadi.</div>
                         <div class="row g-2">
                             <div class="col-4 col-md-2"><input name="yil" type="number" value="{{ old('yil', $joriyYil) }}" class="form-control form-control-sm" placeholder="Yil" required></div>
                             <div class="col-8 col-md-3">
@@ -227,9 +229,124 @@
                 @endif
             </div></div>
 
+            {{-- ----- Hosil topshirish va punkt qarzlari ----- --}}
+            @php($tn = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', ' '), '0'), ','))
+            <div class="card shadow-sm mb-4" id="hosil"><div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-2">Hosil topshirish ({{ now()->year }})</h5>
+                    <a href="{{ route('hosil.index', ['fermer_id' => $fermer->id, 'dan' => now()->startOfYear()->format('Y-m-d')]) }}" class="small">Barcha yozuvlar →</a>
+                </div>
+
+                @if (count($hosilJami))
+                    <table class="table table-sm">
+                        <thead><tr><th>Ekin</th><th class="text-end">Jami, t</th><th class="text-end">Pullik, t</th><th class="text-end">Qarz uzish, t</th><th class="text-end">Summa, so'm</th></tr></thead>
+                        <tbody>
+                        @foreach ($hosilJami as $e)
+                            <tr>
+                                <td>{{ $e['ekin'] }} <span class="small text-muted">({{ $e['marta'] }} marta)</span></td>
+                                <td class="text-end fw-semibold">{{ $tn($e['jami']) }}</td>
+                                <td class="text-end">{{ $tn($e['pullik']) }}</td>
+                                <td class="text-end">{{ $tn($e['qarz_uzish']) }}</td>
+                                <td class="text-end">{{ number_format($e['summa'], 0, '.', ' ') }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                @else
+                    <p class="text-muted">Bu yil hosil topshirilmagan.</p>
+                @endif
+
+                <h6 class="mt-3">Punktlardan qarzi</h6>
+                @if (count($punktQarzlari))
+                    <table class="table table-sm">
+                        <thead><tr><th>Punkt</th><th class="text-end">Qarz, so'm</th><th class="text-end">Hosil bilan uzildi</th><th class="text-end">Qoldiq</th></tr></thead>
+                        <tbody>
+                        @foreach ($punktQarzlari as $pq)
+                            <tr>
+                                <td>{{ $pq['punkt'] }}</td>
+                                <td class="text-end">{{ number_format($pq['qarz'], 0, '.', ' ') }}</td>
+                                <td class="text-end">{{ number_format($pq['uzildi'], 0, '.', ' ') }}</td>
+                                <td class="text-end fw-bold {{ $pq['qoldiq'] > 0 ? 'text-danger' : 'text-success' }}">{{ number_format($pq['qoldiq'], 0, '.', ' ') }}</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                @else
+                    <p class="text-muted small">Punktlardan qarzi yo'q.</p>
+                @endif
+
+                @can('hosil')
+                    @if ($punktlar->isEmpty())
+                        <div class="alert alert-warning small py-2">Fermer tumanida qabul punktlari kiritilmagan. Avval "Punktlar" bo'limida punkt qo'shing.</div>
+                    @else
+                        <h6 class="mt-3">Hosil topshirildi</h6>
+                        @include('hosil._forma', ['fermer' => $fermer, 'punktlar' => $punktlar])
+
+                        <details class="mt-3">
+                            <summary>Punktdan olingan qarzni yozish</summary>
+                            <form method="POST" action="{{ route('punkt_qarzi.store', $fermer) }}" class="border rounded p-2 bg-light mt-2">
+                                @csrf
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <select name="punkt_id" class="form-select form-select-sm" required>
+                                            <option value="">— punkt —</option>
+                                            @foreach ($punktlar as $p)<option value="{{ $p->id }}">{{ $p->nomi }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-md-2"><input type="date" name="sana" value="{{ today()->format('Y-m-d') }}" class="form-control form-control-sm" required></div>
+                                    <div class="col-6 col-md-2"><input name="summa" inputmode="decimal" class="form-control form-control-sm" placeholder="Summa, so'm" required></div>
+                                    <div class="col-md-3"><input name="izoh" class="form-control form-control-sm" placeholder="avans, o'g'it, yoqilg'i..."></div>
+                                    <div class="col-md-1 d-grid"><button class="btn btn-sm btn-warning">+</button></div>
+                                </div>
+                            </form>
+                            @if ($qarzYozuvlari->isNotEmpty())
+                                <table class="table table-sm mt-2 mb-0">
+                                    @foreach ($qarzYozuvlari as $q)
+                                        <tr>
+                                            <td class="small">{{ $q->sana->format('d.m.Y') }}</td>
+                                            <td class="small">{{ $q->punkt?->nomi }}</td>
+                                            <td class="text-end small">{{ number_format($q->summa, 0, '.', ' ') }} so'm</td>
+                                            <td class="small text-muted">{{ $q->izoh }}</td>
+                                            <td class="text-end">
+                                                <form method="POST" action="{{ route('punkt_qarzi.destroy', $q) }}" onsubmit="return confirm('Qarz yozuvini o\'chirasizmi?')">
+                                                    @csrf @method('DELETE')<button class="btn btn-sm btn-link text-danger p-0">×</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </table>
+                            @endif
+                        </details>
+                    @endif
+                @endcan
+
+                @if ($hosillar->isNotEmpty())
+                    <h6 class="mt-3">Oxirgi topshirishlar</h6>
+                    <table class="table table-sm mb-0">
+                        @foreach ($hosillar as $h)
+                            <tr>
+                                <td class="text-nowrap small">{{ $h->sana->format('d.m.Y') }}</td>
+                                <td class="small">{{ $h->punkt?->nomi }}</td>
+                                <td>{{ $h->ekin }}</td>
+                                <td class="text-end">{{ $tn($h->miqdor) }} t</td>
+                                <td class="text-end small">{{ $h->summa !== null ? number_format($h->summa, 0, '.', ' ') . " so'm" : '' }}</td>
+                                <td><span class="badge {{ $h->turi === 'qarz_uzish' ? 'bg-warning text-dark' : 'bg-success' }}">{{ $h->turiNomi() }}</span></td>
+                            </tr>
+                        @endforeach
+                    </table>
+                @endif
+            </div></div>
+
             {{-- ----- Konturlar ----- --}}
             <div class="card shadow-sm"><div class="card-body">
                 <h5>Biriktirilgan konturlar</h5>
+                @if ($buYilEkinlar->isNotEmpty())
+                    <p class="mb-2"><span class="text-muted">{{ now()->year }}-yil ekilgan:</span>
+                        @foreach ($buYilEkinlar as $e)
+                            <span class="badge bg-success-subtle text-success-emphasis border me-1">{{ $e['ekin'] }} — {{ $son($e['ga']) }} ga ({{ $e['konturlar'] }} kontur)</span>
+                        @endforeach
+                    </p>
+                @endif
                 <table class="table table-sm mb-0">
                     <thead><tr><th>Kontur</th><th>Massiv</th><th>Ekin</th><th class="text-end">Hujjat, ga</th><th class="text-end">Xarita, ga</th><th>Ijara oxiri</th><th></th></tr></thead>
                     <tbody>

@@ -61,6 +61,34 @@ class YerMaydoni extends Model
         return $this->belongsTo(Tuman::class);
     }
 
+    /** Yillar bo'yicha ekilgan ekinlar */
+    public function ekinlar(): HasMany
+    {
+        return $this->hasMany(KonturEkin::class, 'yer_maydoni_id');
+    }
+
+    /** Shu yil ekilgan ekinlar */
+    public function buYilEkinlar(): HasMany
+    {
+        return $this->ekinlar()->where('yil', now()->year)->orderBy('id');
+    }
+
+    /** "Ekin turi" maydoni o'zgarsa yoki kontur boshqa fermerga o'tsa — kontur ekinlari va rejalar moslanadi */
+    protected static function booted(): void
+    {
+        static::saved(function (YerMaydoni $m) {
+            if ($m->wasRecentlyCreated ? filled($m->ekin_turi) : $m->wasChanged('ekin_turi')) {
+                \App\Support\KonturEkinXizmati::ekinTuridan($m);
+            }
+            if (! $m->wasRecentlyCreated && $m->wasChanged('fermer_id')) {
+                \App\Support\KonturEkinXizmati::egasiOzgardi($m, $m->getOriginal('fermer_id'));
+            }
+        });
+        static::deleted(function (YerMaydoni $m) {
+            \App\Support\HosilXizmati::rejaniYangila($m->fermer_id, (int) now()->year);
+        });
+    }
+
     public function tarix(): HasMany
     {
         return $this->hasMany(EgalikTarixi::class, 'yer_maydoni_id');
@@ -71,6 +99,7 @@ class YerMaydoni extends Model
     {
         return [
             'tuman:id,nomi',
+            'buYilEkinlar:id,yer_maydoni_id,ekin,navi,maydon_ga',
             'fermer' => fn ($q) => $q->select('id', 'nomi', 'stir', 'rahbar', 'telefon', 'soliq_qarzi', 'toifa_id')
                 ->with(['toifa:id,nomi,rang', 'yonalishlar:id,nomi,tartib'])
                 ->withCount(['topshiriqlar as faol_topshiriq_count' => fn ($t) => $t->where('bajarildi', false)]),

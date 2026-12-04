@@ -39,6 +39,10 @@ class Amal extends Model
         'Viloyat'    => 'Viloyat',
         'FermerToifa'    => 'Toifa',
         'FermerYonalish' => 'Yo\'nalish',
+        'QabulPunkti'     => 'Qabul punkti',
+        'PunktQarzi'      => 'Punkt qarzi',
+        'HosilTopshirish' => 'Hosil topshirish',
+        'KonturEkin'      => 'Kontur ekini',
     ];
 
     public function user(): BelongsTo

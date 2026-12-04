@@ -17,11 +17,11 @@ class User extends Authenticatable
     /** Tizimdagi barcha ruxsat nomlari (config/ruxsatlar.php bilan mos) */
     public const RUXSATLAR = [
         'korish', 'fermer.tahrir', 'maydon.tahrir', 'ochirish',
-        'import', 'foydalanuvchilar', 'jurnal', 'tumanlar', 'toifalar', 'yonalishlar', 'toifa.belgilash',
+        'import', 'foydalanuvchilar', 'jurnal', 'tumanlar', 'toifalar', 'yonalishlar', 'toifa.belgilash', 'punktlar', 'hosil',
     ];
 
     protected $fillable = [
-        'name', 'login', 'email', 'telefon', 'rol', 'viloyat_id', 'tuman_id', 'faol', 'password',
+        'name', 'login', 'email', 'telefon', 'rol', 'viloyat_id', 'tuman_id', 'punkt_id', 'faol', 'password',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -43,6 +43,23 @@ class User extends Authenticatable
     public function tuman(): BelongsTo
     {
         return $this->belongsTo(Tuman::class);
+    }
+
+    public function punkt(): BelongsTo
+    {
+        return $this->belongsTo(QabulPunkti::class, 'punkt_id');
+    }
+
+    /** Rol punktga biriktiriladimi (punkt xodimi) */
+    public static function punktRolimi(?string $rol): bool
+    {
+        return (bool) config("ruxsatlar.rollar.{$rol}.punkt", false);
+    }
+
+    /** Faqat o'z punkti bilan ishlaydimi. null — cheklov yo'q */
+    public function punktCheklovi(): ?int
+    {
+        return self::punktRolimi($this->rol) ? (int) $this->punkt_id : null;
     }
 
     // ---------- Rollar ----------
@@ -132,7 +149,8 @@ class User extends Authenticatable
         return match ($this->daraja()) {
             'respublika' => 'Respublika',
             'viloyat'    => $this->viloyat?->nomi ?? 'Viloyat biriktirilmagan',
-            default      => $this->tuman?->nomi ?? 'Tuman biriktirilmagan',
+            default      => ($this->tuman?->nomi ?? 'Tuman biriktirilmagan')
+                . ($this->punktCheklovi() !== null ? ' · ' . ($this->punkt?->nomi ?? 'punkt biriktirilmagan') : ''),
         };
     }
 

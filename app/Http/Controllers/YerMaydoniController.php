@@ -98,6 +98,7 @@ class YerMaydoniController extends Controller
             'tumanlar'  => $this->tumanlar(),
             'fermerlar' => Fermer::ruxsatli()->orderBy('nomi')->get(['id', 'nomi', 'stir', 'tuman_id']),
             'tarix'     => $maydon->tarix()->with(['fermer:id,nomi,stir', 'user:id,name'])->orderByDesc('dan')->orderByDesc('id')->get(),
+            'ekinlar'   => $maydon->ekinlar()->with('fermer:id,nomi')->orderByDesc('yil')->orderBy('id')->get(),
             'amallar'   => auth()->user()->can('jurnal')
                 ? Amal::with('user:id,name')->where('obyekt', 'YerMaydoni')->where('obyekt_id', $maydon->id)
                     ->orderByDesc('id')->limit(30)->get()

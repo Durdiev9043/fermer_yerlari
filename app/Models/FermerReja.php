@@ -9,15 +9,16 @@ class FermerReja extends Model
 {
     protected $table = 'fermer_rejalar';
 
-    protected $fillable = ['fermer_id', 'yil', 'korsatkich', 'birlik', 'reja', 'bajarildi', 'izoh'];
+    protected $fillable = ['fermer_id', 'yil', 'korsatkich', 'birlik', 'reja', 'bajarildi', 'hosildan', 'izoh'];
 
     protected $casts = [
         'yil'       => 'integer',
         'reja'      => 'float',
         'bajarildi' => 'float',
+        'hosildan'  => 'boolean',
     ];
 
-    public const KORSATKICHLAR = ['Paxta', 'Bug\'doy', 'Sholi', 'Makkajo\'xori', 'Meva', 'Uzum', 'Sabzavot', 'Kartoshka', 'Poliz', 'Pilla'];
+    public const KORSATKICHLAR = \App\Support\Ekin::ROYXAT;
     public const BIRLIKLAR = ['tonna', 'sentner', 'ga', 'quti', 'mln so\'m'];
 
     public function fermer(): BelongsTo
@@ -50,6 +51,7 @@ class FermerReja extends Model
             'reja'       => $this->reja,
             'bajarildi'  => $this->bajarildi,
             'foiz'       => $this->foiz(),
+            'avtomatik'  => (bool) $this->hosildan, // hosil / ekin maydonidan hisoblangan
             'izoh'       => $this->izoh,
         ];
     }
